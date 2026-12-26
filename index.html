@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ינשוף · משמרת לילה</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/ui.css">
+</head>
+<body>
+<canvas id="view" aria-label="תל אביב בלילה"></canvas>
+<main id="hud" hidden>
+  <div id="brand"><canvas class="owl" aria-hidden="true"></canvas><b>ינשוף</b><time id="clock">23:40</time></div>
+  <div id="sign" role="status"><span id="street"></span><small>תל אביב–יפו</small></div>
+  <canvas id="mini" aria-label="מפה"></canvas>
+  <div id="speed"><svg viewBox="0 0 120 120" aria-hidden="true"><path class="t" d="M27 93a47 47 0 1 1 66 0"/><path id="arc" d="M27 93a47 47 0 1 1 66 0" pathLength="251"/></svg><output id="spd">0</output><span>קמ״ש</span></div>
+  <ul id="keys"><li><kbd>W</kbd> גז</li><li><kbd>S</kbd> בלם</li><li><kbd>A</kbd><kbd>D</kbd> היגוי</li><li><kbd>C</kbd> מצלמה</li><li><kbd>R</kbd> חזרה לכביש</li></ul>
+</main>
+<section id="intro">
+  <canvas class="owl" aria-hidden="true"></canvas>
+  <h1>ינשוף</h1>
+  <p>משמרת לילה בתל אביב. הגשם נגמר, הכביש עוד רטוב.</p>
+  <button id="go" disabled><span id="load">מכינים את העיר…</span><i id="bar"></i></button>
+  <p id="fail" role="alert" hidden></p>
+  <footer>מפה: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">תורמי OpenStreetMap</a>. המסעדות והמותג בדיוניים.</footer>
+</section>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

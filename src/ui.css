@@ -1,0 +1,26 @@
+:root { --lamp: #f6b414; --ink: #14120d; --night: #0c0e14; --mist: #aeb6c4; --sign: #0f4c9c; font: 500 16px/1.4 Rubik, sans-serif; color: #f3f1ea; background: var(--night); }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; }
+[hidden] { display: none !important; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 6px #000a; }
+#brand { position: absolute; top: 24px; inset-inline-start: 28px; display: flex; align-items: center; gap: 10px; font-size: 20px; }
+#brand .owl { width: 34px; height: 34px; } #brand b { font-weight: 900; }
+#brand time { font-variant-numeric: tabular-nums; color: var(--mist); }
+/* street plate in the manner of the city's enamel signs */
+#sign { position: absolute; top: 22px; left: 50%; translate: -50% 0; min-width: 190px; padding: 8px 26px 7px; text-align: center; background: var(--sign); border: 2px solid #f3f1ea; border-radius: 7px; box-shadow: 0 0 0 2px var(--sign), 0 6px 20px #0008; text-shadow: none; }
+#sign span { display: block; font: 900 23px/1.15 Rubik, sans-serif; } #sign small { font-size: 12px; opacity: .85; } #sign:has(span:empty) { visibility: hidden; }
+#sign.pop { animation: pop .5s cubic-bezier(.2, .9, .3, 1); } @keyframes pop { from { transform: rotateX(80deg); opacity: 0; } }
+#mini { position: absolute; bottom: 28px; right: 28px; width: 220px; height: 220px; border-radius: 50%; border: 2px solid #f3f1ea33; }
+#speed { position: absolute; bottom: 26px; left: 30px; width: 168px; height: 168px; text-align: center; }
+#speed svg { position: absolute; inset: 0; fill: none; stroke-width: 7; stroke-linecap: round; } #speed .t { stroke: #0c0e1499; } #arc { stroke: var(--lamp); stroke-dasharray: 251; stroke-dashoffset: 251; }
+#spd { position: absolute; inset: 44px 0 auto; font: 900 62px/1 Rubik, sans-serif; font-variant-numeric: tabular-nums; } #speed span { position: absolute; inset: auto 0 40px; font-size: 14px; color: var(--mist); }
+#keys { position: absolute; bottom: 34px; left: 50%; translate: -50% 0; display: flex; gap: 20px; padding: 0; list-style: none; font-size: 14px; white-space: nowrap; transition: opacity 1.2s; } #keys.off { opacity: 0; }
+kbd { display: inline-block; min-width: 25px; padding: 2px 7px; margin-inline-end: 4px; font: 800 13px/1.5 Heebo, sans-serif; text-align: center; color: var(--ink); background: #f3f1ea; border-radius: 5px; text-shadow: none; }
+#intro { position: fixed; inset: 0; display: grid; align-content: end; justify-items: start; gap: 12px; padding: 0 7vw 8vh; background: linear-gradient(to top, #0c0e14f2, #0c0e1466 55%, #0c0e1426); transition: opacity .7s; } #intro.off { opacity: 0; pointer-events: none; }
+#intro .owl { width: 84px; height: 84px; } h1 { font: 900 clamp(64px, 10vw, 136px)/.9 Rubik, sans-serif; } #intro > p { font-size: 21px; max-width: 34ch; }
+#go { position: relative; overflow: hidden; margin-top: 10px; min-width: 260px; padding: 16px 34px; border: 0; border-radius: 10px; background: var(--lamp); color: var(--ink); font: 900 21px Rubik, sans-serif; cursor: pointer; }
+#go:disabled { background: #2a2d37; color: #f3f1ea; cursor: progress; } #go:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; } #go:not(:disabled):hover { background: #ffc83a; }
+#go span { position: relative; z-index: 1; } #bar { position: absolute; inset-block: 0; inset-inline-start: 0; width: 0; background: #6b4d08; } #go:not(:disabled) #bar { display: none; }
+#fail { color: #ff9d8a; } footer { font-size: 13px; color: var(--mist); } footer a { color: inherit; }
+@media (prefers-reduced-motion: reduce) { #sign.pop { animation: none; } }
