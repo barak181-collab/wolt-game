@@ -9,11 +9,11 @@ from concurrent.futures import ThreadPoolExecutor
 import pyarrow.compute as pc, pyarrow.dataset as ds, pyarrow.fs as fs, shapely
 
 RELEASE = "2026-12-16.0"
-W, S, E, N = 34.7655, 32.0610, 34.7835, 32.0815
+W, S, E, N = 34.7615, 32.0580, 34.7890, 32.0865
 LAYERS = {
     "building": "buildings", "building_part": "buildings",
     "segment": "transportation", "infrastructure": "base",
-    "land": "base", "land_use": "base",
+    "land": "base", "land_use": "base", "water": "base",
 }
 
 def fetch(layer, out):

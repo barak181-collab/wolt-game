@@ -1,8 +1,9 @@
 """Turn raw OSM layers into the game's world description.
 
 Output (all lengths in centimetres, x = east, z = south):
-  public/data/map.json      geometry + placements
-  public/data/light.webp    baked street light (sqrt-encoded RGB, 0.5 m / texel)
+  public/data/map.json      buildings, streets, placements
+  public/data/ground.bin    ground triangles, kerbs and lane paint (layout in map.json "bin", read by src/game/mapdata.js)
+  public/data/light.webp    baked street light (sqrt-encoded RGB, 0.57 m / texel)
 Usage: python3 tools/build_map.py <raw_dir>
 """
 import json, math, random, sys, time
@@ -18,13 +19,18 @@ from PIL import Image, ImageDraw, ImageFilter
 RAW, OUT = sys.argv[1], "public/data"
 LON0, LAT0 = 34.7745, 32.0715
 KX = 111320 * math.cos(math.radians(LAT0)); KZ = 110900
-W, S, E, N = 34.7655, 32.0610, 34.7835, 32.0815
+W, S, E, N = 34.7615, 32.0580, 34.7890, 32.0865
 rnd = random.Random(7)
 TILE = 96.0
 
 def proj(c): return ((c[0] - LON0) * KX, -(c[1] - LAT0) * KZ)
 def pgeom(g): return shapely.transform(shape(g), lambda a: np.column_stack([(a[:, 0] - LON0) * KX, -(a[:, 1] - LAT0) * KZ]))
 def load(n): return json.load(open(f"{RAW}/{n}.geojson"))["features"]
+def nm(p):                                              # OSM "name" is not always Hebrew here; prefer the Hebrew entry
+    n = p.get("names") or {}; c = n.get("common") or {}; c = dict(c) if not isinstance(c, dict) else c
+    v = c.get("he") or n.get("primary") or ""
+    if any("\u0600" <= ch <= "\u06ff" for ch in v): v = {"هميلخ جورج": "המלך ג׳ורג׳"}.get(v, "")
+    return v.replace("ג'", "ג׳").replace("צ'", "צ׳").replace("ה' ", "ה׳ ").replace('"', "״").strip()
 def is_osm(p): return all(s["dataset"] == "OpenStreetMap" for s in p["sources"] if not s.get("property"))
 def polys(g):
     if g.is_empty: return []
@@ -74,7 +80,7 @@ bunion = unary_union([b["g"] for b in B])
 
 # ---------------------------------------------------------------- streets
 WIDTH = {"secondary": 9.5, "tertiary": 7.6, "residential": 7.0, "unclassified": 6.5, "living_street": 5.0, "service": 3.6, "unknown": 0}
-SHOPS = ["דיזנגוף", "המלך ג׳ורג׳", "אלנבי", "בוגרשוב", "שינקין", "פרישמן", "אבן גבירול", "בן יהודה", "שדרות רוטשילד", "קינג ג׳ורג׳", "נחלת בנימין", "לבונטין", "קרליבך", "פינסקר", "בן ציון", "כיכר צינה דיזנגוף"]
+SHOPS = ["הירקון", "הרברט סמואל", "ארלוזורוב", "י. ל. גורדון", "שדרות דוד בן גוריון", "יהודה הלוי", "מנחם בגין", "לינקולן", "בלפור", "החשמונאים", "הגדוד העברי", "לוינסקי", "הרצל", "ויצמן", "דיזנגוף", "המלך ג׳ורג׳", "אלנבי", "בוגרשוב", "שינקין", "פרישמן", "אבן גבירול", "בן יהודה", "שדרות רוטשילד", "קינג ג׳ורג׳", "נחלת בנימין", "לבונטין", "קרליבך", "פינסקר", "בן ציון", "כיכר צינה דיזנגוף"]
 R, walkways, cycle, jn = [], [], [], defaultdict(int)
 for f in load("segment"):
     p = f["properties"]
@@ -85,7 +91,7 @@ for f in load("segment"):
     lvl = max([r.get("value") or 0 for r in (p.get("level_rules") or [])] + [0]); neg = min([r.get("value") or 0 for r in (p.get("level_rules") or [])] + [0])
     if neg < 0 or "is_tunnel" in flags: continue
     c = p["class"]
-    name = (p.get("names") or {}).get("primary") or ""
+    name = nm(p)
     if c in ("footway", "pedestrian", "path", "steps"): walkways.append((g, c, name)); continue
     if c == "cycleway": cycle.append(g); continue
     if not WIDTH.get(c): continue
@@ -111,16 +117,18 @@ paths = unary_union([g.buffer(4.0 if c == "pedestrian" else 1.3) for g, c, _ in 
 medians = [Polygon(h) for p in polys(road) for h in p.interiors]
 medians = [m for m in medians if m.area > 60 and 2 * m.area / m.length < 24 and m.length > 60 and m.intersection(bunion).area < 1]
 median_u = unary_union(medians) if medians else Polygon()
+sea = unary_union([pgeom(f["geometry"]).buffer(0) for f in load("water") if f["properties"]["class"] in ("ocean", "sea", "water") and "Polygon" in f["geometry"]["type"] and (f["properties"]["class"] != "water" or "מרינה" in ((f["properties"].get("names") or {}).get("primary") or ""))]).intersection(DOMAIN).difference(unary_union([road.buffer(1.5), bunion]))
 cyc = unary_union([g.buffer(1.05, cap_style="flat") for g in cycle]).difference(road.buffer(0.35)).difference(bunion)
-walk = unary_union([road.buffer(5.2), paths, plaza, median_u]).intersection(DOMAIN).difference(road)
+walk = unary_union([road.buffer(5.2), paths, plaza, median_u]).intersection(DOMAIN).difference(road).difference(sea)
 grass = parks.intersection(DOMAIN).difference(unary_union([road.buffer(3.2), paths, cyc.buffer(.3), bunion]))
 planters = []
 for m in medians:                                    # planted strips along boulevard medians
     if 2 * m.area / m.length > 6: planters.append(m.buffer(-0.9).difference(m.buffer(-2.3)).difference(paths.buffer(.5)))
 if planters: grass = grass.union(unary_union(planters).difference(cyc))
-grass = grass.buffer(-.3).buffer(.3)
+grass = grass.buffer(-.3).buffer(.3).difference(sea)
+sand = unary_union([pgeom(f["geometry"]).buffer(0) for f in load("land") if f["properties"]["class"] in ("beach", "sand") and "Polygon" in f["geometry"]["type"]]).intersection(DOMAIN).difference(unary_union([sea, road, walk, cyc, grass, bunion]))
 walk = walk.difference(cyc).difference(grass)
-yard = DOMAIN.difference(unary_union([road, walk, cyc, grass])).difference(bunion.buffer(-0.3))
+yard = DOMAIN.difference(unary_union([road, walk, cyc, grass, sea, sand])).difference(bunion.buffer(-0.3))
 walk = walk.difference(bunion.buffer(-0.3))
 
 T0 = time.time()
@@ -146,7 +154,7 @@ def triangulate(g):
                         cs = list(shapely.geometry.polygon.orient(t, 1.0).exterior.coords)[:3]
                         out[f"{i},{j}"] += [cm(v) for c_ in cs for v in c_]
     return out
-ground = {n: triangulate(g) for n, g in dict(road=road, walk=walk, yard=yard, grass=grass, cycle=cyc).items()}
+ground = {n: triangulate(g) for n, g in dict(road=road, walk=walk, yard=yard, grass=grass, cycle=cyc, sea=sea, sand=sand).items()}
 
 # ---------------------------------------------------------------- curb walk
 tick('curb walk')
@@ -173,7 +181,7 @@ cz = STRtree(zones)
 def in_crossing(pt, m=0): return len(cz.query(pt.buffer(m + .01), predicate="intersects")) > 0
 
 curbs, lamps, trees, cars, posts = [], [], [], [], []
-TREEY = {"דיזנגוף": 7.5, "שדרות רוטשילד": 9, "שדרות בן ציון": 8, "שדרות ח\"ן": 8}
+TREEY = {"דיזנגוף": 7.5, "שדרות רוטשילד": 9, "שדרות בן ציון": 8, "שדרות ח״ן": 8, "שדרות דוד בן גוריון": 8, "שדרות דוד המלך": 9, "שדרות מסריק": 9, "שדרות תרס״ט": 9}
 def free(pt, items, d): return all((pt.x - i[0]) ** 2 + (pt.y - i[1]) ** 2 > d * d for i in items)
 grid = defaultdict(list)
 def occupied(pt, d):
@@ -279,12 +287,7 @@ for f in load("infrastructure"):
     q = pgeom(f["geometry"]); r = near_road(q)
     if not inner.contains(q) or r["g"].distance(q) > 6: continue
     s = r["g"].project(q); a, b = r["g"].interpolate(max(0, s - 1)), r["g"].interpolate(min(r["g"].length, s + 1)); L = math.hypot(b.x - a.x, b.y - a.y) or 1; dx, dz = (b.x - a.x) / L, (b.y - a.y) / L
-    c = r["g"].interpolate(s)
-    for off in np.arange(r["w"] / 2 + .4, r["w"] / 2 + 5, .5):      # first dry spot to the driver's right
-        p = Point(c.x - dz * off, c.y + dx * off)
-        if road_out.contains(p): continue
-        if bdist(p) > .5 and not occupied(p, .4): signals.append((p.x, p.y, math.atan2(-dx, -dz), int(abs(dx) > .7))); occupy(p.x, p.y, .25)
-        break
+    c = r["g"].interpolate(s); signals.append((c.x, c.y, math.atan2(dx, dz), 0))
 
 # ---------------------------------------------------------------- lane paint
 tick('lane paint')
@@ -367,7 +370,7 @@ for bi, b in enumerate(B):
 
 # ---------------------------------------------------------------- light bake
 tick('light bake')
-RES = 2.0
+RES = 1.75
 wpx, hpx = int((x1 - x0) * RES), int((z1 - z0) * RES)
 occ = Image.new("L", (wpx, hpx)); dr = ImageDraw.Draw(occ)
 px = lambda x, z: ((x - x0) * RES, (z - z0) * RES)
@@ -422,15 +425,25 @@ Image.fromarray(img).save(f"{OUT}/light.webp", quality=92, method=6)
 tick('write')
 flat = lambda rows, f: [f[i](v) for r in rows for i, v in enumerate(r)]
 r3 = lambda v: round(v, 3)
+binary = bytearray()
+def blob(a):
+    while len(binary) % 4: binary.append(0)
+    o = len(binary); binary.extend(a.tobytes()); return [o, len(a)]
+def rel(key, v):                                       # tile-relative centimetres fit 16 bits
+    i, j = map(int, key.split(",")); a = np.array(v, np.int32).reshape(-1, 2) - np.array([i, j]) * int(TILE * 100); return blob(a.reshape(-1).astype(np.int16))
+bins = dict(ground={n: {k: rel(k, v) for k, v in g.items()} for n, g in ground.items()},
+    curbs=[[blob(np.array(c["p"], np.int32)), blob(np.array(c["k"], np.uint8)), blob(np.array(np.array(c["n"]) * 10000, np.int16))] for c in curbs],
+    paint=blob(np.array([[cm(q[0]), cm(q[1]), round(q[2] * 10000), round(q[3] * 10000), cm(q[4]), cm(q[5]), q[6]] for q in paint], np.int32).reshape(-1)))
+open(f"{OUT}/ground.bin", "wb").write(bytes(binary))
 json.dump(dict(
     attribution="© OpenStreetMap contributors, ODbL 1.0 (via Overture Maps 2026-12-16.0)",
-    bounds=[cm(x0), cm(z0), cm(x1), cm(z1)], tile=int(TILE), lightScale=SCALE, ground=ground, curbs=curbs,
+    bounds=[cm(x0), cm(z0), cm(x1), cm(z1)], tile=int(TILE), lightScale=SCALE, bin=bins,
     buildings=blds, shops=flat(shops, [cm, cm, r3, r3, cm, int, int]),
     lamps=flat(lamps, [cm, cm, r3, r3, int]), trees=flat(trees, [cm, cm, r3, int]),
     signals=flat(signals, [cm, cm, r3, int]), cars=flat(cars, [cm, cm, r3, int, int]), props=flat(props, [cm, cm, r3, int]),
-    paint=flat(paint, [cm, cm, r3, r3, cm, cm, int]),
+    crossings=[v for c in crossings for v in (cm(c["p"].x), cm(c["p"].y), r3(c["d"][0]), r3(c["d"][1]), cm(c["w"]))],
     streets=[dict(n=r["name"], w=cm(r["w"]), c=r["c"], o=int(r["one"]), p=[cm(v) for c in r["g"].coords for v in c]) for r in R],
 ), open(f"{OUT}/map.json", "w"), ensure_ascii=False, separators=(",", ":"))
 json.dump(names, open(f"{OUT}/shops.json", "w"), ensure_ascii=False)
 print("buildings", len(blds), "guessed floors", sum(b["guessed"] for b in B), "shops", len(shops), "lamps", len(lamps), "trees", len(trees),
-      "cars", len(cars), "props", len(props), "signals", len(signals), "crossings", len(crossings), "paint", len(paint), "medians", len(medians), "light", img.shape)
+      "cars", len(cars), "props", len(props), "signals", len(signals), "crossings", len(crossings), "sea m2", round(sea.area), "sand m2", round(sand.area), "bin", len(binary), "paint", len(paint), "medians", len(medians), "light", img.shape)

@@ -92,84 +92,154 @@ function scooter() {
   save('bag', [g, lod(g, .2)]);
 }
 
+// ------------------------------------------------------------------ cloth helpers
+const gauss = (v, w) => Math.exp(-(v / w) * (v / w));
+/** gathered folds that run around a limb a->b and bunch up near the joint at parameter j */
+const gather = (x, y, z, a, b, j, amp, n) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = d[0] * d[0] + d[1] * d[1] + d[2] * d[2], t = ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / L; return amp * gauss(t - j, .30) * sin(t * n + 2.2 * noise(x * 14, y * 14, z * 14) + 4 * noise(x * 5 + 3, y * 5, z * 5)); };
+
 // ------------------------------------------------------------------ rider (seated, hands on the grips)
 function rider() {
-  const B = [-.5, .2, -.5, .5, 1.85, .62], H = .0085;
-  const fold = (x, y, z, a, f) => a * (noise(x * f, y * f * 1.8, z * f) + .5 * noise(x * f * 2.1 + 9, y * f * 3.6, z * f * 2.1));
+  const B = [-.5, .2, -.55, .5, 1.85, .62], H = .0075, wr = (x, y, z, a, f) => a * (noise(x * f, y * f * 1.5, z * f) + .5 * noise(x * f * 2.2 + 9, y * f * 3.1, z * f * 2.2));
+  const hip = [.082, .865, -.17], knee = [.172, .815, .255], ank = [.125, .43, .175];
   const legs = (x, y, z) => { const X = abs(x);
-    let d = seg(X, y, z, [.075, .86, -.17], [.165, .80, .24], .092, .068);
-    d = smin(d, seg(X, y, z, [.165, .80, .24], [.125, .43, .19], .066, .054), .035);
-    d = smin(d, ellipsoid(x, y - .885, z + .19, .175, .105, .135), .06);
-    return d + fold(X, y, z, .006, 15) + .004 * sin(y * 95 + X * 20) * clamp((.52 - y) * 9, 0, 1); };
-  const jacket = (x, y, z) => { const X = abs(x);
-    const t = clamp((y - .88) / .55, 0, 1), cz = -.19 + .10 * t;
-    let d = ellipsoid(x, y - 1.13, z - cz, .185 + .02 * t, .33, .135);
-    d = smin(d, ellipsoid(x, y - 1.33, z + .085, .205, .125, .115), .09);
-    d = smin(d, box(x, y - .905, z + .19, .165, .035, .12, .03), .03);                                     // hem
-    d = smin(d, seg(X, y, z, [.185, 1.385, -.08], [.31, 1.16, .05], .068, .056), .06);                    // arms
-    d = smin(d, seg(X, y, z, [.31, 1.16, .05], [.318, 1.075, .285], .054, .040), .03);
-    d = smin(d, max(len(x, z + .055) - .082, abs(y - 1.485) - .045) - .012, .035);                        // collar
-    return d + fold(x, y, z, .008, 11) * (1 - .5 * t) + .003 * sin(len(X - .3, y - 1.16, z - .06) * 120) * clamp(1 - len(X - .31, y - 1.16, z - .05) * 7, 0, 1); };
-  const shoes = (x, y, z) => { const X = abs(x) - .115;
-    let d = smin(ellipsoid(X, y - .375, z - .27, .048, .045, .125), seg(X, y, z, [0, .36, .19], [0, .45, .18], .047, .052), .04); return max(d, .328 - y); };
-  const sole = (x, y, z) => { const X = abs(x) - .115; return smax(ellipsoid(X, y - .34, z - .265, .054, .06, .142), abs(y - .3385) - .013, .006); };
+    let d = seg(X, y, z, hip, knee, .096, .067);
+    d = smin(d, seg(X, y, z, knee, ank, .068, .050), .03);
+    d = smin(d, seg(X, y, z, [.150, .60, .19], [.140, .50, .165], .062, .058), .05);                            // calf
+    d = smin(d, ellipsoid(x, y - .885, z + .20, .180, .108, .135), .06);
+    d += gather(X, y, z, hip, knee, .95, .0065, 34) + gather(X, y, z, hip, knee, .05, .007, 26) + gather(X, y, z, knee, ank, .08, .007, 30) + gather(X, y, z, knee, ank, 1.0, .010, 38);
+    d = smax(d, -(len(X - .148, y - .885 - .02, z - .06) - .0), .001);
+    d = min(d, abs(seg(X, y, z, [.128, .455, .18], [.125, .40, .178], .060, .066)) - .004 + (y < .398 ? 1 : 0));    // open trouser cuff
+    return d + wr(x, y, z, .0035, 13); };
+  // padded courier jacket: quilted body, dropped shoulders, stand collar
+  const sh = [.172, 1.375, -.095], el = [.318, 1.165, .02], wri = [.318, 1.082, .272];
+  const torso = (x, y, z) => { const t = clamp((y - .88) / .55, 0, 1), cz = -.195 + .11 * t, X = abs(x);
+    let d = ellipsoid(x, y - 1.10, z - cz, .190 + .018 * t, .34, .142);
+    d = smin(d, ellipsoid(x, y - 1.315, z + .088, .212, .115, .122), .10);
+    d = smin(d, box(x, y - .93, z + .195, .172, .055, .125, .05), .05);
+    d = smin(d, seg(X, y, z, [.05, 1.42, -.07], sh, .075, .074), .06);                                       // trapezius
+    d -= .007 * (1 - Math.min(1, abs(((y * 13.5 + .1) % 1) - .5) < .06 ? 1 : 0)) * 0;
+    return d; };
+  const arms = (x, y, z) => { const X = abs(x); let d = seg(X, y, z, sh, el, .078, .062); d = smin(d, seg(X, y, z, el, wri, .061, .044), .028); return d + gather(X, y, z, sh, el, .92, .0085, 26) + gather(X, y, z, el, wri, .10, .0085, 30) + gather(X, y, z, el, wri, .95, .006, 44) + gather(X, y, z, sh, el, .02, .006, 18); };
+  const jacket = (x, y, z) => { const X = abs(x); let d = torso(x, y, z);
+    const q = ((y * 12 + 3 * x * x + .35) % 1 + 1) % 1, front = clamp((1.36 - y) * 8, 0, 1) * clamp((y - .95) * 20, 0, 1);
+    d += .0065 * gauss(q - .5, .10) * front - .003 * front;                                                    // quilting channels
+    d += .008 * gauss(y - (1.01 + .02 * sin(X * 22)), .018) - .006 * gauss(y - .975, .02) + .006 * gauss(y - 1.05 - .3 * X * X, .02);   // folds over the belt
+    d = smin(d, arms(x, y, z), .035);
+    d = smin(d, max(abs(len(x, z + .058) - .083) - .013, abs(y - 1.462 - .10 * (z + .05)) - .05) - .006, .018);  // collar, open at the throat
+    d = smin(d, box(x, y - .888, z + .195, .168, .017, .122, .016), .004);                                    // knitted hem
+    if (z > -.1) d = min(d, box(x, y - 1.18, z - (-.052 + .045 * clamp((1.40 - y) / .4, 0, 1)) - .0, .006, .26, .012, .004) + (abs(d) > .012 ? .5 : 0));
+    d += .0025 * sin(y * 900) * 0;
+    return d + wr(x, y, z, .0045, 12); };
+  const cuff = (x, y, z) => { const X = abs(x); return seg(X, y, z, [.318, 1.080, .262], [.318, 1.074, .296], .042, .040) + .0016 * sin(Math.atan2(X - .318, y - 1.078) * 26); };
+  const shoes = (x, y, z) => { const X = abs(x) - .118; let d = smin(ellipsoid(X, y - .372, z - .285, .046, .043, .118), seg(X, y, z, [0, .372, .205], [0, .445, .172], .046, .050), .05);
+    d += .003 * gauss(z - .235 - .02 * sin(X * 60), .006) + (z > .20 && z < .32 && y > .385 ? .0035 * sin(z * 260) * gauss(X, .02) : 0); return max(d, .332 - y); };
+  const sole = (x, y, z) => { const X = abs(x) - .118; return smax(smin(ellipsoid(X, y - .335, z - .30, .052, .07, .118), ellipsoid(X, y - .335, z - .205, .046, .07, .085), .04), abs(y - .3385) - .015, .008) + .0012 * sin(z * 420); };
   const gloves = (x, y, z) => { const X = abs(x) - .318, by = y - 1.066, bz = z - .332;
-    let d = smin(ellipsoid(X, by - .018, bz + .020, .046, .030, .042), seg(X, y, z, [0, 1.075, .305], [0, 1.076, .262], .034, .040), .025);
-    for (let i = 0; i < 4; i++) d = smin(d, seg(X - .031 + i * .0205, by, bz, [0, .026, .008], [0, -.012, .030], .0115, .010), .008);
-    return smin(d, seg(X, by, bz, [-.04, .01, -.01], [-.045, -.015, .02], .012), .01); };
-  // full-face helmet
-  const hx = 0, hy = 1.635, hz = -.02;
-  const shell0 = (x, y, z) => { const Y = y - hy, Z = z - hz;
-    let d = ellipsoid(x, Y, Z + .005, .128, .142, .152); d = smin(d, box(x, Y + .085, Z - .075, .075, .035, .085, .034), .07);
-    d = smin(d, ellipsoid(x, Y - .03, Z + .13, .05, .03, .06), .05); return smax(d, -(Y + .135), .02); };
-  const eye = (x, y, z) => smax(abs(y - hy - .012 - .25 * (z - hz - .1)) - .052, .035 - (z - hz) - .15 * abs(x), .02);
-  const helmet = (x, y, z) => smax(shell0(x, y, z), -eye(x, y, z), .006);
-  const visor = (x, y, z) => max(shell0(x, y, z) + .004, eye(x, y, z) - .006);
-  const strip = (x, y, z) => { const t = clamp((y - .88) / .55, 0, 1), j = jacket(x, y, z) - .0025;
-    const ar = seg(abs(x), y, z, [.31, 1.16, .05], [.318, 1.075, .285], .07), up = seg(abs(x), y, z, [.21, 1.345, -.06], [.31, 1.16, .05], .085);
-    const tor = min(abs(y - 1.09) - .021, abs(y - 1.0) - .021), body = ellipsoid(x, y - 1.05, z + .16, .24, .3, .2) < 0 && abs(x) < .225;
-    return max(j, body ? tor : min(max(ar, abs(z - .17) - .017), max(up, abs(y - 1.255) - .017))); };
-  const m = { denim: mesh(legs, B, H, 14000), jacket: mesh(jacket, B, .008, 22000), reflect: mesh(strip, B, .006, 6000), shoe: mesh(shoes, B, .007, 3500), sole: mesh(sole, B, .006, 2000),
-    glove: mesh(gloves, B, .005, 9000), helmet: mesh(helmet, [-.25, 1.4, -.3, .25, 1.9, .3], .0055, 9000), visor: mesh(visor, [-.25, 1.4, -.3, .25, 1.9, .3], .0055, 2500),
-    skin: mesh((x, y, z) => len(x, max(0, abs(y - 1.52) - .06), z + .045) - .062, B, .01, 600) };
+    let d = smin(ellipsoid(X + .002, by - .017, bz + .022, .044, .026, .042), seg(X, y, z, [0, 1.080, .312], [0, 1.079, .286], .030, .034), .03);
+    for (let i = 0; i < 4; i++) { const u = -.031 + i * .0205; d = smin(d, seg(X - u, by, bz, [0, .024, .006], [0, .012, .031], .0112, .0105), .005); d = smin(d, seg(X - u, by, bz, [0, .012, .031], [0, -.017, .020], .0105, .0095), .003); d = smin(d, len(X - u, by - .028, bz - .001) - .0125, .006); }
+    d = smin(d, seg(X, by, bz, [-.038, .008, -.012], [-.046, -.010, .010], .0125), .012); return smin(d, seg(X, by, bz, [-.046, -.010, .010], [-.034, -.020, .026], .0112), .006) ; };
+  // full-face helmet, a hand lower than before so the chin bar meets the collar
+  const hy = 1.600, hz = -.015;
+  const shell0 = (x, y, z) => { const Y = y - hy, Z = z - hz; let d = ellipsoid(x, Y - .004, Z + .008, .127, .142, .152);
+    d = smin(d, smax(ellipsoid(x, Y + .055, Z - .050, .100, .070, .118), abs(x) - .092, .03), .05);               // chin bar
+    d = smin(d, ellipsoid(x, Y + .045, Z + .072, .108, .085, .080), .06);                                       // neck roll
+    return smax(d, -(Y + .118 + .16 * (Z + .02)), .022); };
+  const eye = (x, y, z) => { const Y = y - hy - .010, Z = z - hz; return smax(smax(Y - .052 + .35 * max(0, .06 - Z), -(Y + .050) + .10 * max(0, .06 - Z), .025), .012 - Z, .02); };
+  const helmet = (x, y, z) => { const Y = y - hy, Z = z - hz; let d = smax(shell0(x, y, z), -eye(x, y, z), .008);
+    d = smax(d, -box(abs(x) - .034, Y - .112, Z - .070, .014, .02, .018, .006), .006);                          // brow vents
+    d = smax(d, -box(x, Y + .068, Z - .165, .030, .0075, .02, .004), .004);
+    return min(d, smax(shell0(x, y, z) - .0035, abs(Y + .098 + .16 * (Z + .02)) - .006, .003)); };
+  const visor = (x, y, z) => { const Y = y - hy, Z = z - hz; return min(max(shell0(x, y, z) - .0015, eye(x, y, z) + .003), max(shell0(x, y, z) - .007, len(Y - .006, Z - .020) - .021)); };
+  const lining = (x, y, z) => max(shell0(x, y, z) + .012, -shell0(x, y + .02, z) - .05);
+  const strip = (x, y, z) => { const X = abs(x), j = jacket(x, y, z) - .0022, onArm = arms(x, y, z) < torso(x, y, z) - .004, d = [wri[0] - el[0], wri[1] - el[1], wri[2] - el[2]], t = ((X - el[0]) * d[0] + (y - el[1]) * d[1] + (z - el[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2), e = [el[0] - sh[0], el[1] - sh[1], el[2] - sh[2]], u = ((X - sh[0]) * e[0] + (y - sh[1]) * e[1] + (z - sh[2]) * e[2]) / (e[0] ** 2 + e[1] ** 2 + e[2] ** 2);
+    return max(j, onArm ? min(abs(t - .55) * .26 - .018, abs(u - .55) * .27 - .018) : abs(y - 1.115 - .12 * x * x) - .021); };
+  const hb = [-.2, 1.42, -.22, .2, 1.8, .2];
+  const m = { denim: mesh(legs, B, H, 18000), jacket: mesh(jacket, B, .0065, 34000), cuff: mesh(cuff, B, .006, 2400), reflect: mesh(strip, B, .0055, 7000), shoe: mesh(shoes, B, .0055, 5000), sole: mesh(sole, B, .0055, 3000),
+    glove: mesh(gloves, B, .0042, 14000), helmet: mesh(helmet, hb, .0042, 16000), visor: mesh(visor, hb, .0045, 4000), lining: mesh(lining, hb, .008, 1500),
+    skin: mesh((x, y, z) => seg(x, y, z, [0, 1.42, -.06], [0, 1.52, -.035], .056, .058), B, .009, 600) };
   save('rider', [m]);
 }
 
-// ------------------------------------------------------------------ parked cars
-function car(name, side, plan, o) {
-  const S = poly2(spline(side)), P = poly2([...plan, ...plan.map(([z, w]) => [z, -w]).reverse()]);
-  const [fz, rz] = o.axles, R = o.r, W = o.w;
-  const arch = (y, z) => min(len(y - R, z - fz), len(y - R, z - rz)) - R - .045;
-  const body = (x, y, z) => {
-    const tum = max(0, y - o.belt) * o.tumble, X = abs(x) + tum + .10 * max(0, .5 - y) * max(0, .5 - y);
-    let d = smax(S(z, y), P(z, X), .10);
-    d += .010 * Math.exp(-(((y - o.belt + .14) / .022) ** 2)) * (abs(x) > W * .8 ? 1 : 0);                  // shoulder crease
-    d += .008 * Math.exp(-(((y - .42) / .05) ** 2)) * (abs(x) > W * .8 ? 1 : 0);
-    d = smax(d, -max(arch(y, z), W - .27 - abs(x)), .02);
-    return d;
-  };
-  const b = [-W - .1, .05, side.reduce((a, p) => min(a, p[0]), 9) - .1, W + .1, o.h + .1, side.reduce((a, p) => max(a, p[0]), -9) + .1];
-  const under = (x, y, z) => min(max(arch(y, z), abs(x) - W + .06, W - .29 - abs(x)) < 0 ? 1 : 1, box(x, y - .24, z - (fz + rz) / 2, W - .13, .06, (b[5] - b[2]) / 2 - .35, .05),
-    box(x, y - R - .05, z - fz, W - .30, R, R + .05, .05), box(x, y - R - .05, z - rz, W - .30, R, R + .05, .05));
-  const wheel = g => (x, y, z) => { let d = 9; for (const wz of [fz, rz]) d = min(d, g(abs(x) - (W - .125), y - R, z - wz)); return d; };
-  const bs = [-W - .1, 0, rz - .45, W + .1, .8, fz + .45];
-  const tire = wheel((x, y, z) => { const r = len(y, z); return smax(smax(r - R, abs(x) - .10, .035), -(r - R * .68), .01); });
-  const rim = wheel((x, y, z) => { const r = len(y, z), a = Math.atan2(y, z), n = o.spokes, s = abs((((a / 6.2832 * n) % 1) + 1) % 1 - .5) / n * 6.2832 * r;
-    const dish = x - .075 + .05 * r / R; return min(smax(abs(r - R * .665) - .014, abs(x) - .095, .01), smax(max(s - .030 + .02 * r, r - R * .67), abs(dish) - .016, .012), smax(r - .055, abs(dish) - .022, .01), smax(r - R * .5, abs(x + .03) - .01, .01)); });
-  const mir = (x, y, z) => min(ellipsoid(abs(x) - W - .055, y - o.belt - .07, z - o.mz, .085, .062, .055), seg(abs(x), y, z, [W - .06, o.belt + .0, o.mz], [W + .02, o.belt + .05, o.mz], .022));
-  const trim = (x, y, z) => { let d = 9; for (const hz of o.handles) d = min(d, box(abs(x) - W + .012, y - o.belt + .105, z - hz, .02, .013, .085, .01)); return min(d, box(x, y - .2, z - (fz + rz) / 2, W - .05, .02, (fz - rz) / 2 - R - .04, .01)); };
-  const front = b[5] - .1, back = b[2] + .1;
-  const plate = (x, y, z) => min(box(x, y - .42, z - front - .004, .26, .055, .014, .004), box(x, y - o.plateY, z - back + .004, .26, .055, .02, .004));
-  const m = { body: mesh(body, b, .02, 26000), under: mesh(under, b, .03, 1500), tire: mesh(tire, bs, .014, 7000), rim: mesh(rim, bs, .011, 16000),
-    mirror: mesh(mir, [-W - .2, .6, o.mz - .2, W + .2, 1.4, o.mz + .2], .009, 2500), trim: mesh(trim, b, .012, 2500), plate: mesh(plate, [b[0], .3, b[2] - .05, b[3], 1.1, b[5] + .05], .01, 400) };
+// ------------------------------------------------------------------ people on the pavement, standing; the walk is animated on the GPU
+function person(name, o) {
+  const B = [-.42, -.02, -.30, .42, 1.86, .34], H = .0105, s = o.sh ?? .19, hipW = o.hip ?? .15, fold = (x, y, z, a, f) => a * (noise(x * f, y * f * 1.4, z * f) + .5 * noise(x * f * 2.3, y * f * 3, z * f * 2.3));
+  const leg = (x, y, z, k = 0) => { const X = abs(x); let d = seg(X, y, z, [.088, .90, 0], [.096, .50, .012], .080 + k, .056 + k); d = smin(d, seg(X, y, z, [.096, .50, .012], [.100, .10, -.012], .054 + k, .038 + k * 1.5), .03); return smin(d, ellipsoid(x, y - .93, z + .005, hipW, .10, .105), .06); };
+  const top = (x, y, z, k = 0) => { let d = ellipsoid(x, y - 1.18, z, s - .015 + k, .30, .112 + k); d = smin(d, ellipsoid(x, y - 1.36, z + .005, s + k, .095, .10 + k), .08); if (o.bust) d = smin(d, ellipsoid(abs(x) - .068, y - 1.26, z - .075, .062, .062, .05), .05); return smin(d, seg(abs(x), y, z, [.03, 1.45, -.01], [s - .02, 1.40, -.01], .055, .058 + k), .05); };
+  const arm = (x, y, z, k = 0) => { const X = abs(x); return smin(seg(X, y, z, [s + .012, 1.385, -.01], [s + .062, 1.12, -.018], .050 + k, .040 + k), seg(X, y, z, [s + .062, 1.12, -.018], [s + .060, .895, .045], .038 + k, .027 + k), .02); };
+  const upper = (x, y, z) => { let d = smin(top(x, y, z, o.coat ? .018 : .004), arm(x, y, z, o.coat ? .012 : .006), .03); const hem = o.coat ? .74 : .93; if (o.coat) d = smin(d, smax(ellipsoid(x, y - .95, z, .175, .34, .125), abs(y - .92) - .19, .02), .05); if (o.hood) d = smin(d, ellipsoid(x, y - 1.45, z + .09, .10, .07, .06), .04); d = smin(d, max(len(x, z) - .068, abs(y - 1.465) - .025), .02); return smax(d, hem - y, .01) + fold(x, y, z, .006, 9) + .004 * sin(y * 46 + x * 20) * gauss(y - 1.0, .06); };
+  const lower = o.dress ? (x, y, z) => { const t = clamp((1.02 - y) / .5, 0, 1); return smax(len(x * .92, z * 1.15) - (.135 + .12 * t) + .010 * sin(Math.atan2(x, z) * 9 + noise(x * 5, y * 3, z * 5) * 2) * t, abs(y - .79) - .235, .01); } : (x, y, z) => smax(smax(leg(x, y, z, .008), y - 1.0, .02), (o.shorts ? .50 : .075) - y, .01) + fold(x, y, z, .005, 11) + .004 * sin(y * 70) * gauss(y - .14, .07);
+  const head = (x, y, z) => { let d = ellipsoid(x, y - 1.665, z - .004, .074, .098, .090); d = smin(d, ellipsoid(x, y - 1.600, z - .030, .054, .052, .058), .04); d = smin(d, ellipsoid(x, y - 1.645, z - .096, .0125, .022, .018), .014); d = smin(d, ellipsoid(x, y - 1.602, z - .086, .024, .010, .010), .012); d = smax(d, -ellipsoid(abs(x) - .030, y - 1.672, z - .100, .017, .011, .014), .014); d = smin(d, ellipsoid(abs(x) - .076, y - 1.655, z + .004, .010, .028, .018), .006); return smin(d, seg(x, y, z, [0, 1.44, -.012], [0, 1.60, -.004], .050, .048), .02); };
+  const hands = (x, y, z) => { const X = abs(x); let d = ellipsoid(X - s - .060, y - .845, z - .060, .017, .046, .030); d = smin(d, seg(X, y, z, [s + .058, .82, .066], [s + .050, .755, .080], .017, .010), .015); return smin(d, seg(X, y, z, [s + .056, .86, .076], [s + .044, .815, .098], .010, .008), .010); };
+  const shin = (x, y, z) => smax(leg(x, y, z, -.006), y - (o.dress ? .75 : .53), .01);
+  const skin = (x, y, z) => { let d = min(head(x, y, z), hands(x, y, z)); if (o.dress || o.shorts) d = min(d, shin(x, y, z)); if (o.tee) d = min(d, arm(x, y, z, 0)); return d; };
+  const cap = (x, y, z) => ellipsoid(x, y - 1.690, z + .010, .083, .092, .100), face = (x, y, z) => smax(z - .018 - .22 * max(0, y - 1.70) - .0, y - 1.755 + .6 * abs(x), .03);
+  const strands = (x, y, z) => .0035 * sin(Math.atan2(x, z + .02) * 34 + 5 * noise(x * 20, y * 7, z * 20));
+  const hair = { short: (x, y, z) => smax(smax(cap(x, y, z), face(x, y, z), .015), 1.628 - y + .3 * max(0, z), .02) + strands(x, y, z), long: (x, y, z) => smin(smax(cap(x, y, z) - .006, face(x, y, z), .015), smax(ellipsoid(x, y - 1.55, z + .055, .098, .175, .058), -(cap(x, y, z) + .02), .01), .04) + strands(x, y, z) * 1.6, bun: (x, y, z) => smin(smax(smax(cap(x, y, z), face(x, y, z), .015), 1.62 - y, .02), len(x, y - 1.765, z + .085) - .040, .012) + strands(x, y, z), cap: (x, y, z) => min(smax(smax(cap(x, y, z) - .008, 1.688 - y, .006), -1, .01), smax(ellipsoid(x, y - 1.692, z - .105, .072, .016, .070), .04 - z, .006)) }[o.hair];
+  const shoe = (x, y, z) => { const X = abs(x) - .102; return smax(smin(ellipsoid(X, y - .045, z - .055, .044, .050, .115), seg(X, y, z, [0, .05, -.03], [0, .11, -.018], .042, .040), .04), .004 - y, .006); };
+  const bag = o.bag ? (x, y, z) => min(box(x + s + .09, y - .86, z + .02, .035, .13, .16, .03), max(abs(len(x * .75 + .02, y - 1.13, 0) - .33) - .012, abs(z - .02 - .10 * (y - 1.1)) - .018)) : null, pack = o.pack ? (x, y, z) => box(x, y - 1.20, z + .19, .14, .20, .065, .05) : null;
+  const m = { top: mesh((x, y, z) => o.tee ? smax(upper(x, y, z), 1.20 - y + (abs(x) < s + .01 ? -9 : 0), .008) : upper(x, y, z), B, H, 5200), bottom: mesh(lower, B, H, 3000), skin: mesh(skin, B, .0085, 5200), hair: mesh(hair, [-.16, 1.3, -.2, .16, 1.86, .22], .0085, 2200), shoe: mesh(shoe, B, .009, 900) };
+  const x = bag ?? pack; if (x) m.bag = mesh(x, [-.5, .6, -.35, .5, 1.6, .3], .011, 1100); save(name, [m, lod(m, .13)]);
+}
+
+// ------------------------------------------------------------------ cars
+const curve = pts => { const p = spline(pts, false, 10).sort((a, b) => a[0] - b[0]); p.push(pts.reduce((a, b) => a[0] > b[0] ? a : b).slice(0, 2)); return v => { if (v <= p[0][0]) return p[0][1]; for (let i = 1; i < p.length; i++) if (v <= p[i][0]) { const t = (v - p[i - 1][0]) / (p[i][0] - p[i - 1][0] || 1); return p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t; } return p.at(-1)[1]; }; };
+function car(name, o) {
+  const low = poly2(spline(o.low)), cab = poly2(spline(o.cab)), W = o.w, R = o.r, [fz, rz] = o.axles, plan = curve(o.plan), F = Math.max(...o.low.map(p => p[0])), K = Math.min(...o.low.map(p => p[0]));
+  const arch = (y, z) => min(len(y - R, z - fz), len(y - R, z - rz));
+  const half = (y, z) => { const r = arch(y, z); let h = plan(z); h -= .42 * max(0, .46 - y) ** 2 + .16 * max(0, y - o.sh) + .55 * max(0, y - o.sh) ** 2;                       // sill tuck, shoulder roll-in
+    h -= .020 * gauss(y - (o.sh - .23), .115) * clamp((fz - z) * 3, 0, 1) * clamp((z - rz) * 3, 0, 1);                  // hollow door skin
+    h += .010 * gauss(y - o.sh + .012, .020) + .024 * gauss(r - R - .062, .050) * (y > R * .3 ? 1 : .3); return h; };
+  const lower = (x, y, z) => { const X = abs(x), bow = x * x * o.bow; let d = smax(low(z > 0 ? z + bow : z - bow * .55, y), X - half(y, z), .055);
+    d = smax(d, -box(x, y - o.grille[1], z - F + bow, o.grille[0], o.grille[2], .055, .02), .012);                      // lower intake
+    d = smax(d, -box(X - o.fog[0], y - o.fog[1], z - F + bow, .085, .045, .06, .02), .012);
+    d = smax(d, -box(x, y - o.py, z - K, .275, .072, .022, .012), .008);                                             // number-plate recess
+    d -= .010 * gauss(y - o.bump, .05) * clamp((K + .35 - z) * 5, 0, 1);
+    d += .006 * gauss(X - W * .62, .03) * clamp((z - .95) * 3, 0, 1) * (y > .7 ? 1 : 0);                              // bonnet creases
+    return smax(d, -max(arch(y, z) - R - .042, W - .27 - X), .010); };
+  const cabin = (x, y, z) => { const X = abs(x), t = clamp((y - o.belt) / (o.h - o.belt), 0, 1.1), zc = z - o.mid, wrapz = x * x * .20; return smax(cab(zc > 0 ? z + wrapz : z - wrapz * .8, y), X - (W - o.in0 - (o.in1 - o.in0) * t - .05 * t * t - .035 * (zc / 1.2) ** 2), .075); };
+  const body = (x, y, z) => { let d = smin(lower(x, y, z), cabin(x, y, z), .030); if (o.rails) d = min(d, seg(abs(x), y, z, [W - o.in1 - .10, o.h - .012, .10], [W - o.in1 - .10, o.h - .028, -1.45], .016)); return min(d, smax(ellipsoid(x, y - o.h - .005, z - K - o.fin, .022, .055, .085), o.h - .06 - y, .01)); };
+  const b = [-W - .08, .08, K - .08, W + .08, o.h + .08, F + .08], bs = [-W - .06, 0, rz - R - .06, W + .06, 2 * R + .08, fz + R + .06];
+  const under = (x, y, z) => min(box(x, y - .27, z - (fz + rz) / 2, W - .16, .075, (F - K) / 2 - .28, .05), smax(max(len(y - R, z - fz) - R - .055, abs(x) - W + .10), W - .34 - abs(x), .02) < 0 && 0 ? 1 : 1, box(x, y - R - .06, z - fz, W - .29, R, R + .08, .06), box(x, y - R - .06, z - rz, W - .29, R, R + .08, .06),
+    box(x, y - .175, z - F + x * x * o.bow + .13, W - .22, .016, .10, .01));                                         // front splitter
+  const wheel = g => (x, y, z) => { let d = 9; for (const wz of [fz, rz]) d = min(d, g(abs(x) - (W - .118), y - R, z - wz)); return d; };
+  const tire = wheel((x, y, z) => { const r = len(y, z), a = Math.atan2(y, z); let d = smax(smax(r - R, abs(x) - .102, .030), -(r - R * .665), .012); if (r > R - .02) d += .0045 * gauss(abs(x) - .034, .008); return d + .0022 * gauss(r - R * .84, .008) - .002 * gauss(r - R * .74, .01); });
+  const N = o.spokes, tw = o.twin ?? 0;
+  const rim = wheel((x, y, z) => { const r = len(y, z), a = Math.atan2(y, z), q = (((a / 6.2832 * N) % 1) + 1) % 1 - .5, arc = abs(q) / N * 6.2832 * r, sp = tw ? abs(arc - (.030 + .035 * r / R)) - .016 : arc - .034 + .030 * r / R, dish = x - .066 + .10 * (r / R - .25) ** 2;
+    let d = smax(abs(r - R * .655) - .013, abs(x) - .092, .008); d = min(d, smax(smax(sp, r - R * .655, .006), abs(dish) - .013 - .008 * (1 - r / R), .010)); d = smin(d, smax(r - .058, abs(x - .058) - .020, .010), .014); for (let i = 0; i < 5; i++) d = smax(d, -(len(y - .036 * cos(i * 1.2566), z - .036 * sin(i * 1.2566), (x - .080) * .6) - .0085), .003); return d; });
+  const disc = wheel((x, y, z) => { const r = len(y, z); return min(max(abs(x - .006) - .010, r - R * .52, R * .20 - r), max(abs(x - .014) - .030, abs(r - R * .43) - R * .10, .7 - abs(Math.atan2(z, y) - 1.2) < 0 ? 1 : -1)); });
+  const mirror = (x, y, z) => { const X = abs(x), mx = X - W - .085, my = y - o.belt - .085, mz = z - o.mz; let d = smax(ellipsoid(mx, my, mz + .015, .100, .072, .095), -(mz + .030), .012); d = smin(d, seg(X, y, z, [W - .045, o.belt + .035, o.mz + .02], [W + .03, o.belt + .045, o.mz + .01], .020), .02);
+    for (const hz of o.handles) d = min(d, box(X - half(o.belt - .105, hz) - .010, y - o.belt + .105, z - hz, .010, .011, .080, .009)); return d; };
+  const trim = (x, y, z) => { const X = abs(x); let d = box(X - W + .035, y - .235, z - (fz + rz) / 2, .035, .032, (fz - rz) / 2 - R - .07, .018);                                   // sill
+    d = min(d, max(lower(x, y, z) - .004, abs(y - .245) - .055, z > K + .5 ? 1 : -1)); const wy = o.wiper; d = min(d, seg(x, y, z, [-.08, wy[0], wy[1]], [.46, wy[0] + .045, wy[1] - .09], .008), seg(x, y, z, [-.55, wy[0] - .01, wy[1] - .02], [-.02, wy[0] + .05, wy[1] - .085], .008)); return d; };
+  const pf = z0 => (x, y, z) => box(x, y, z - z0, .26, .055, .009, .004);
+  const plate = (x, y, z) => min(pf(F + .006)(x, y - o.fp, z), pf(K + .010)(x, y - o.py, z));
+  const m = { body: mesh(body, b, .0165, 36000), under: mesh(under, b, .03, 1400), tire: mesh(tire, bs, .0105, 12000), rim: mesh(rim, bs, .0082, 22000), disc: mesh(disc, bs, .014, 3000),
+    mirror: mesh(mirror, [-W - .24, o.belt - .2, rz, W + .24, o.belt + .25, o.mz + .2], .009, 3800), trim: mesh(trim, b, .0125, 3600), plate: mesh(plate, [-.35, .2, K - .06, .35, 1.2, F + .06], .010, 500) };
   save(name, [m, lod(m, .13), { body: simplify(m.body, 900), tire: simplify(m.tire, 260) }]);
 }
-const only = process.argv[2];
-if (!only || only === 'scooter') scooter();
-if (!only || only === 'rider') rider();
-if (!only || only === 'hatch') car('hatch', [[-1.98, .32], [-2.0, .62], [-1.93, .98], [-1.72, 1.30], [-1.35, 1.44], [-.5, 1.50], [.12, 1.46], [.62, 1.20], [1.02, .97], [1.55, .87], [1.88, .72], [1.97, .50], [1.90, .26], [1.4, .20], [-1.5, .20]],
-  [[-2.0, .66], [-1.8, .80], [-1.2, .86], [.9, .86], [1.5, .82], [1.8, .72], [1.98, .52]], { axles: [1.22, -1.28], r: .31, w: .86, h: 1.52, belt: .93, tumble: .30, spokes: 10, mz: .62, handles: [-.18, -.98], plateY: .80 });
-if (!only || only === 'sedan') car('sedan', [[-2.32, .34], [-2.34, .66], [-2.25, .98], [-1.75, 1.05], [-1.15, 1.32], [-.55, 1.44], [.05, 1.43], [.62, 1.18], [1.05, .96], [1.75, .84], [2.12, .68], [2.2, .48], [2.12, .26], [1.6, .19], [-1.8, .19]],
-  [[-2.34, .68], [-2.1, .82], [-1.4, .90], [1.0, .90], [1.7, .85], [2.05, .72], [2.22, .50]], { axles: [1.36, -1.36], r: .325, w: .90, h: 1.46, belt: .92, tumble: .34, spokes: 5, mz: .62, handles: [-.12, -1.02], plateY: .74 });
-if (!only || only === 'suv') car('suv', [[-2.16, .40], [-2.19, .75], [-2.12, 1.12], [-1.95, 1.50], [-1.55, 1.64], [-.5, 1.69], [.10, 1.64], [.60, 1.36], [.98, 1.12], [1.62, 1.03], [2.02, .86], [2.12, .60], [2.05, .34], [1.5, .27], [-1.7, .27]],
-  [[-2.19, .72], [-2.0, .86], [-1.4, .93], [1.0, .93], [1.6, .89], [1.95, .78], [2.14, .58]], { axles: [1.30, -1.32], r: .36, w: .93, h: 1.71, belt: 1.08, tumble: .27, spokes: 7, mz: .60, handles: [-.16, -1.04], plateY: .90 });
+
+// ------------------------------------------------------------------ city bus, 12 m low floor
+function bus() {
+  const W = 1.275, L = 6, H = 3.02, R = .48, ax = [3.35, -2.55], b = [-1.45, .1, -6.15, 1.45, 3.25, 6.15];
+  const arch = (y, z) => min(len(y - R, z - ax[0]), len(y - R, z - ax[1])) - R - .07;
+  const body = (x, y, z) => { const bow = x * x * .10; let d = box(x, y - (H + .28) / 2, z > 0 ? z + bow : z, W, (H - .28) / 2, L - (z > 0 ? .10 * max(0, y - 1.1) : .03 * max(0, y - 1.1)), .11); d = smin(d, box(x, y - H + .02, z + 1.2, .86, .13, 2.0, .08), .05); d = smax(d, -max(arch(y, z), W - .42 - abs(x)), .015); return d; };
+  const wheel = g => (x, y, z) => { let d = 9; for (const wz of ax) d = min(d, g(abs(x) - W + .17, y - R, z - wz)); return d; }, bs = [-1.4, 0, -3.2, 1.4, 1.1, 4];
+  const m = { body: mesh(body, b, .036, 16000), under: mesh((x, y, z) => min(box(x, y - .34, z, W - .1, .10, L - .3, .05), box(x, y - .62, z - ax[0], W - .43, .5, .62, .1), box(x, y - .62, z - ax[1], W - .43, .5, .62, .1)), b, .06, 900),
+    tire: mesh(wheel((x, y, z) => { const r = len(y, z); return smax(smax(r - R, abs(x) - .14, .04), -(r - R * .60), .01); }), bs, .02, 4000), rim: mesh(wheel((x, y, z) => { const r = len(y, z); let d = min(smax(abs(r - R * .59) - .018, abs(x) - .12, .01), smax(r - R * .6, abs(x - .03 + .16 * gauss(r - .20, .09)) - .014, .01), smax(r - .10, abs(x - .07) - .06, .02)); for (let i = 0; i < 10; i++) d = min(d, len(y - .165 * cos(i * .628), z - .165 * sin(i * .628), max(0, abs(x - .05) - .035)) - .014); return d; }), bs, .014, 7000),
+    mirror: mesh((x, y, z) => { const X = abs(x); return min(seg(X, y, z, [1.18, 2.72, 5.72], [1.36, 2.62, 6.02], .025), box(X - 1.36, y - 2.34, z - 6.04, .10, .24, .05, .05)); }, [-1.6, 1.9, 5.4, 1.6, 2.95, 6.3], .018, 1600), plate: mesh((x, y, z) => min(box(x, y - .52, z - 5.86, .26, .055, .02, .004), box(x, y - .62, z + 6.005, .26, .055, .012, .004)), [-.35, .4, -6.1, .35, .75, 6.1], .014, 300) };
+  save('bus', [m, lod(m, .2), { body: simplify(m.body, 500), tire: simplify(m.tire, 160) }]);
+}
+const only = process.argv.slice(2), want = n => !only.length || only.includes(n);
+if (want('scooter')) scooter();
+if (want('rider')) rider();
+if (want('bus')) bus();
+if (want('man')) person('man', { sh: .205, hair: 'short', coat: false, hood: true, pack: true });
+if (want('coat')) person('coat', { sh: .198, hair: 'cap', coat: true });
+if (want('woman')) person('woman', { sh: .168, hip: .162, bust: true, hair: 'long', dress: true, bag: true, coat: false });
+if (want('runner')) person('runner', { sh: .172, hip: .155, bust: true, hair: 'bun', tee: true, shorts: true });
+if (want('hatch')) car('hatch', { w: .865, h: 1.47, r: .312, belt: .955, sh: .80, axles: [1.24, -1.26], spokes: 5, twin: 1, bow: .20, bump: .52, in0: .045, in1: .215, mid: -.35, mz: .56, fin: .42, handles: [-.20, -1.02], py: .74, fp: .43, grille: [.46, .335, .085], fog: [.66, .345], wiper: [.985, .945],
+  low: [[1.80, .20], [1.90, .30], [1.955, .46], [1.935, .62], [1.80, .755], [1.40, .875], [.98, .965], [.4, .96], [-1.2, 1.0], [-1.72, 1.01], [-1.93, .95], [-1.975, .80], [-1.985, .56], [-1.95, .38], [-1.84, .25], [-1.2, .20], [1.0, .19]], cab: [[1.10, .86], [.98, .955], [.62, 1.20], [.24, 1.405], [-.15, 1.465], [-.8, 1.455], [-1.42, 1.385], [-1.66, 1.28], [-1.90, .985], [-1.88, .86], [-.4, .80]], plan: [[-1.99, .70], [-1.80, .81], [-1.35, .857], [-.3, .865], [.9, .862], [1.45, .835], [1.78, .755], [1.96, .60]] });
+if (want('sedan')) car('sedan', { w: .905, h: 1.44, r: .328, belt: .955, sh: .80, axles: [1.40, -1.36], spokes: 7, bow: .17, bump: .52, in0: .05, in1: .235, mid: -.35, mz: .62, fin: 1.35, handles: [-.16, -1.02], py: .78, fp: .42, grille: [.50, .325, .085], fog: [.70, .335], wiper: [.985, 1.005],
+  low: [[2.02, .19], [2.13, .29], [2.19, .45], [2.17, .61], [2.03, .735], [1.55, .86], [1.05, .955], [.4, .96], [-1.2, .985], [-1.75, 1.005], [-2.18, .985], [-2.31, .92], [-2.335, .72], [-2.33, .52], [-2.28, .33], [-2.12, .23], [-1.4, .19], [1.1, .18]], cab: [[1.18, .86], [1.05, .95], [.66, 1.19], [.24, 1.375], [-.2, 1.435], [-.75, 1.42], [-1.22, 1.32], [-1.62, 1.13], [-1.92, .985], [-1.88, .86], [-.4, .80]], plan: [[-2.34, .74], [-2.15, .835], [-1.5, .893], [-.3, .905], [1.0, .90], [1.60, .868], [1.98, .775], [2.20, .60]] });
+if (want('suv')) car('suv', { w: .935, h: 1.64, r: .352, belt: 1.075, sh: .92, axles: [1.32, -1.32], spokes: 5, bow: .16, bump: .60, in0: .045, in1: .205, mid: -.45, mz: .58, fin: .40, handles: [-.18, -1.02], py: .88, fp: .50, grille: [.50, .385, .085], fog: [.72, .40], wiper: [1.105, .945], rails: 1,
+  low: [[1.92, .25], [2.02, .36], [2.075, .54], [2.06, .74], [1.95, .885], [1.50, 1.0], [.98, 1.085], [.4, 1.08], [-1.2, 1.11], [-1.85, 1.115], [-2.05, 1.05], [-2.10, .84], [-2.11, .60], [-2.07, .42], [-1.96, .30], [-1.3, .25], [1.0, .24]], cab: [[1.10, .97], [.98, 1.075], [.62, 1.34], [.26, 1.555], [-.15, 1.63], [-.9, 1.625], [-1.62, 1.565], [-1.86, 1.42], [-2.03, 1.09], [-2.0, .96], [-.4, .90]], plan: [[-2.12, .775], [-1.92, .885], [-1.4, .927], [-.3, .935], [.95, .932], [1.52, .905], [1.88, .82], [2.08, .665]] });

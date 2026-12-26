@@ -64,7 +64,13 @@ export function buildGround(map, sets, mirror) {
     const g = set(sets.grass, P.xz.div(sets.grass.size), 1.4);
     mats.grass = lit({ color: g.c.mul(mid.mul(.35).add(.85)), rough: .85, env: .3 });
   }
-  const Yof = { road: 0, walk: .14, yard: .13, grass: .17, cycle: .14 };
+  {
+    // the sea at night: black water that only shows what it reflects, long swell, a pale line of foam near the sand is left to the lamps
+    const w = P.xz.mul(vec2(.16, .05)), sw = mx_noise_float(vec3(w, U.time.mul(.35))), ch = mx_noise_float(vec3(P.xz.mul(vec2(1.1, .55)), U.time.mul(.8))), n = normalize(vec3(sw.mul(.10).add(ch.mul(.07)), 1, ch.mul(.05)));
+    mats.sea = wetMaterial(mirror, { albedo: vec3(.012, .020, .026), nrm: n, rough: float(.16), wet: float(1), puddle: float(0), reflGain: 1.6 });
+    const a = set(sets.sand ?? sets.concrete, P.xz.div((sets.sand ?? sets.concrete).size), 1.2); mats.sand = lit({ color: a.c.mul(big.mul(.2).add(.62)), normal: null, rough: .9, env: .25 });
+  }
+  const Yof = { road: 0, walk: .14, yard: .13, grass: .17, cycle: .14, sea: -.02, sand: .06 };
   const tiles = new Map();
   const add = (key, geo, mat, name) => { const m = new THREE.Mesh(geo, mat); m.layers.set(1); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = name; let t = tiles.get(key); if (!t) { tiles.set(key, t = new THREE.Group()); const [i, j] = key.split(',').map(Number); t.userData.c = [(i + .5) * map.tile, (j + .5) * map.tile]; group.add(t); } t.add(m); };
   for (const [kind, by] of Object.entries(map.ground)) for (const [key, t] of Object.entries(by)) {

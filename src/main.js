@@ -9,7 +9,18 @@ import { buildPost } from './post.js';
 import { buildRider } from './game/rider.js';
 import { createHud } from './game/hud.js';
 import { createWorld } from './game/world.js';
+import { unpack } from './game/mapdata.js';
+import { createGraph } from './game/graph.js';
+import { createLanes, createLaw, createTraffic, towBlocking } from './game/traffic.js';
+import { vehicleKit } from './world/vehicles.js';
+import { buildActors } from './world/actors.js';
 import { createScooter, step } from './game/physics.js';
+import { createAudio } from './game/audio.js';
+import { createPlaces, createSession } from './game/session.js';
+import { createPilot } from './game/autopilot.js';
+import { createCinema } from './game/cinema.js';
+import { along } from './game/graph.js';
+import { buildMarker } from './world/marker.js';
 
 const Q = { low: { dpr: .75, msaa: 0, ao: false, haze: 7, mirror: .35 }, medium: { dpr: 1, msaa: 4, ao: true, haze: 10, mirror: .5 }, high: { dpr: 1.5, msaa: 4, ao: true, haze: 16, mirror: .6 } };
 const arg = new URLSearchParams(location.search), q = { ...(Q[arg.get('q')] ?? Q.medium), still: arg.has('still') };
@@ -30,59 +41,119 @@ async function boot() {
   await renderer.init();
   renderer.toneMapping = THREE.NoToneMapping; renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * q.dpr); renderer.setSize(innerWidth, innerHeight, false); renderer.info.autoReset = false;
   progress(.08); const json = u => fetch(u).then(r => { if (!r.ok) throw Error(`${u}: ${r.status}`); return r.json(); });
-  const [map, shops, sets, light] = await Promise.all([json('data/map.json'), json('data/shops.json'), loadSets(['asphalt', 'pavers', 'plaster', 'concrete', 'grass', 'bark', 'shutter']), loadTexture('data/light.webp', false, false)]);
+  const [map0, bin, shops, sets, light] = await Promise.all([json('data/map.json'), fetch('data/ground.bin').then(r => { if (!r.ok) throw Error(`ground.bin: ${r.status}`); return r.arrayBuffer(); }), json('data/shops.json'), loadSets(['asphalt', 'pavers', 'plaster', 'concrete', 'grass', 'bark', 'shutter', 'sand']), loadTexture('data/light.webp', false, false)]);
   progress(.4, 'מדליקים שלטים…');
+  const map = unpack(map0, bin), graph = createGraph(map), lanes = createLanes(graph); towBlocking(map, graph, lanes);
   const b = map.bounds.map(v => v / 100); light.wrapS = light.wrapT = THREE.ClampToEdgeWrapping; lightTex.value = light; U.origin.value.set(b[0], b[1]); U.size.value.set(b[2] - b[0], b[3] - b[1]); U.scale.value = map.lightScale;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .12, 640); camera.layers.enable(1);
   scene.fogNode = fog(vec3(.040, .036, .046), densityFogFactor(float(.0052)));
   const signs = await buildSigns(shops), leaf = leafTexture(), mirror = new WetMirror(q.mirror), dome = sky(); scene.add(dome);
   progress(.5, 'בונים את דיזנגוף…');
-  const ground = buildGround(map, sets, mirror), city = await buildBuildings(map, shops, sets, signs, leaf), props = await buildProps(map, sets, leaf, city), rider = await buildRider(), world = createWorld(map);
-  scene.add(ground.group, city.group, props.group, rider.root);
+  const ground = buildGround(map, sets, mirror), city = await buildBuildings(map, shops, sets, signs, leaf), kit = vehicleKit(), props = await buildProps(map, sets, leaf, city, kit), rider = await buildRider(), world = createWorld(map), actors = await buildActors(kit, graph, world), traffic = createTraffic({ map, graph, lanes, world }); world.bodies = traffic.bodies;
+  scene.add(ground.group, city.group, props.group, actors.group, rider.root);
 
-  const spawn = { x: -18, z: -625, heading: 0 }, near = world.street(spawn.x, spawn.z);
-  const s = createScooter(near?.t[0] ?? spawn.x, near?.t[1] ?? spawn.z, near?.heading ?? 0), hud = createHud(map);
-  while (city.update(s.x, s.z, 6)) { progress(.7 + .2 * Math.random() * 0 + .1); await new Promise(r => setTimeout(r)); }
+  const spawn = { x: -18, z: -625, heading: 0 }, near = world.street(spawn.x, spawn.z), at0 = [near?.t[0] ?? spawn.x, near?.t[1] ?? spawn.z, near?.heading ?? 0];
+  const s = createScooter(...at0), places = createPlaces(map, shops, graph, world), audio = createAudio(), pilot = createPilot({ graph, world, traffic }), law = createLaw(graph, traffic, world), marker = buildMarker(); scene.add(marker.group);
+  while (city.update(s.x, s.z, 6)) { progress(.8); await new Promise(r => setTimeout(r)); }
 
   // image-based light: photograph the street itself once, so paint and glass mirror the real neon
   const env = new THREE.CubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cube = new THREE.CubeCamera(.3, 400, env);
-  const capture = (x, z) => { rider.root.visible = false; cube.position.set(x, 2.4, z); props.update(x, z, { x: 0, z: 1 }, Infinity); ground.update(x, z); cube.update(renderer, scene); scene.environment = env.texture; scene.environmentIntensity = 1; env.texture.needsPMREMUpdate = true; rider.root.visible = true; };
+  const capture = (x, z) => { rider.root.visible = actors.group.visible = marker.group.visible = false; cube.position.set(x, 2.4, z); props.update(x, z, { x: 0, z: 1 }, Infinity); ground.update(x, z); cube.update(renderer, scene); scene.environment = env.texture; scene.environmentIntensity = 1; env.texture.needsPMREMUpdate = true; rider.root.visible = actors.group.visible = marker.group.visible = true; };
   const post = buildPost(renderer, scene, camera, q);
 
-  // ---------------------------------------------------------------- input
-  const down = new Set(), input = { gas: 0, brake: 0, steer: 0 }; let camMode = 0, playing = false;
-  const MAP = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake', Space: 'brake', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
-  const reset = () => { const n = world.street(s.x, s.z); if (n && world.inBounds(...n.t)) Object.assign(s, createScooter(n.t[0], n.t[1], n.heading)); };
-  addEventListener('keydown', e => { if (MAP[e.code]) { down.add(MAP[e.code]); if (playing) { e.preventDefault(); $('keys').classList.add('off'); } } if (e.repeat || !playing) return; if (e.code === 'KeyC') camMode = (camMode + 1) % 3; if (e.code === 'KeyR') reset(); });
-  addEventListener('keyup', e => down.delete(MAP[e.code])); addEventListener('blur', () => down.clear());
-  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight, false); });
+  // ---------------------------------------------------------------- state: intro -> play <-> pause -> slip
+  let mode = 'intro', cine = false, auto = false, camMode = 0, idle = 0, J = createSession({ places, graph }), route = null, routeAt = 0, turn = null, nearBy = {}, nearAt = 0, tell = null;
+  const down = new Set(), input = { gas: 0, brake: 0, steer: 0, slide: 0 };
+  const film = createCinema(world, m => { const p = pilot.path && auto ? pilot.path : null; if (p) { let i = 0, b = 1e9; p.forEach((q, k) => { const d = Math.hypot(q[0] - s.x, q[1] - s.z); if (d < b) { b = d; i = k; } }); return along(p.slice(i), m); } return [s.x + Math.sin(s.dir) * m, s.z + Math.cos(s.dir) * m, s.dir]; });
+  const size = () => { const w = cine ? Math.min(innerWidth, innerHeight * 9 / 16) : innerWidth, h = cine ? w * 16 / 9 : innerHeight; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(Math.round(w), Math.round(h), false); };
+  const act = { accept: () => J.accept(), reject: () => J.reject(), code: i => J.tryCode(i) }, hud = createHud(map, act);
+  const setCine = v => { if (cine === v) return; cine = v; document.body.classList.toggle('cine', v); marker.group.visible = !v; idle = 9; auto = false; size(); if (v) film.start(s); else { pilot.clear(); first = true; } };
+  const setMode = m => { mode = m; $('pause').hidden = m !== 'pause'; $('slip').hidden = m !== 'slip'; $('hud').hidden = m !== 'play'; down.clear(); if (m === 'pause') $('resume').focus(); if (m === 'slip') $('again').focus(); audio.pause(m === 'pause'); };
+  const reset = () => { const n = world.street(s.x, s.z) ?? (() => { const p = graph.project(s.x, s.z); return p && { t: [p.x, p.z], heading: p.h }; })(); if (!n) return; let h = n.heading; if (Math.cos(h - s.heading) < 0 && !n.oneway) h += Math.PI; if (world.inBounds(...n.t)) Object.assign(s, createScooter(n.t[0], n.t[1], h)); first = true; };
+  const finish = () => { const p = J.payslip(); let best = 0; try { best = +localStorage.getItem('owl-best') || 0; if (p.net > best) localStorage.setItem('owl-best', p.net); } catch { /* storage may be blocked in a frame */ } hud.payslip(p, Math.max(best, p.net) > 0 ? Math.max(best, p.net) : 0); audio.ui('cash'); setMode('slip'); };
+  const play = () => { if (mode !== 'intro') return; audio.start(); auto = false; pilot.clear(); first = true; blend = 1; blendFrom = { p: camera.position.clone(), q: camera.quaternion.clone(), f: camera.fov }; $('intro').classList.add('off'); setMode('play'); $('view').focus(); };
+  $('go').onclick = play; $('resume').onclick = () => setMode('play'); $('quit').onclick = () => { J.end(); J.events.length = 0; finish(); }; $('sound').onclick = () => { $('sound').textContent = audio.mute() ? 'להחזיר סאונד' : 'להשתיק'; };
+  $('again').onclick = () => { J = createSession({ places, graph }); api.session = J; hud.reset(); route = null; reset(); setMode('play'); };
+
+  // ---------------------------------------------------------------- keys
+  const MAP = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake', Space: 'slide', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code, live = mode === 'play';
+    if (MAP[c] && live) { down.add(MAP[c]); e.preventDefault(); idle = 0; if (MAP[c] === 'gas') $('keys').classList.add('off'); return; } if (e.repeat) return;
+    if (c === 'Escape' && !$('pause').hidden) return setMode('play'); if (!live) return;
+    if (c === 'Escape' || c === 'KeyP') { if (cine) setCine(false); else setMode('pause'); }
+    else if (c === 'KeyV') setCine(!cine); else if (/^Digit\d$/.test(c)) { const n = +c.at(-1); if (cine) film.pick(s, n ? n - 1 : null); else if (n) J.tryCode(n - 1); }
+    else if (c === 'KeyC') camMode = (camMode + 1) % 3; else if (c === 'KeyR') reset(); else if (c === 'KeyE') J.accept(); else if (c === 'KeyQ') J.reject(); else if (c === 'KeyH') { audio.honk(0, .22); traffic.scare?.(s); } else if (c === 'KeyM') audio.mute();
+  });
+  addEventListener('keyup', e => down.delete(MAP[e.code])); addEventListener('blur', () => { down.clear(); if (mode === 'play' && !cine && !api.auto && !arg.has('bg')) setMode('pause'); }); addEventListener('resize', size);
 
   // ---------------------------------------------------------------- frame
-  const CAMS = [[4.3, 1.95, 1.15, 0], [7.2, 3.0, 1.4, 0], [2.6, 1.35, 1.1, .55]], cp = new THREE.Vector3(), ct = new THREE.Vector3(), dir = new THREE.Vector3(); let yaw = s.heading, first = true, free = null, t = 0;
+  const CAMS = [[4.1, 1.9, 1.15, 0], [7.0, 3.0, 1.4, 0], [2.5, 1.4, 1.15, .5]], cp = new THREE.Vector3(), ct = new THREE.Vector3(), dir = new THREE.Vector3(); let yaw = s.heading, first = true, free = null, t = 0, shake = 0, fov = 58, blend = 0, blendFrom = null, reach = 4;
+  // the title sits on the right, so the start screen frames its subject left of centre
+  const offset = k => { if (k > .001) camera.setViewOffset(1000, 1000, k * 1000, 0, 1000, 1000); else if (camera.view?.enabled) camera.clearViewOffset(); };
   function place(dt) {
-    rider.root.position.set(s.x, s.y, s.z); rider.root.rotation.set(0, s.heading, 0); rider.body.rotation.set(s.pitch, 0, s.lean, 'YXZ'); rider.spin.value = s.wheel % 6.28318; rider.brake.value = input.brake ? 1 : 0;
-    const fx = Math.sin(s.heading), fz = Math.cos(s.heading); U.headPos.value.set(s.x + fx * .72, s.y + .85, s.z + fz * .72); U.headDir.value.set(fx, -.075, fz).normalize();
-    if (free) { camera.position.fromArray(free.eye); camera.lookAt(...free.at); camera.fov = free.fov ?? 50; camera.updateProjectionMatrix(); return; }
-    const [dist, hgt, look, off] = CAMS[camMode], k = first ? 1 : 1 - Math.exp(-4.2 * dt); let dy = s.heading - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw += dy * k;
-    const D = dist + Math.abs(s.speed) * .045, sx = Math.sin(yaw), sz = Math.cos(yaw); cp.set(s.x - sx * D + sz * off, s.y + hgt, s.z - sz * D - sx * off);
-    const h = world.push(cp.x, cp.z, .35); if (h) { cp.x += h[0]; cp.z += h[1]; }
-    ct.set(s.x + sx * 3.2, s.y + look, s.z + sz * 3.2); camera.position.copy(cp); if (s.crash) camera.position.y += Math.sin(t * 70) * .05 * s.crash; camera.lookAt(ct); camera.rotateZ(-s.lean * .16); camera.fov = 56 + Math.abs(s.speed) * .75; camera.updateProjectionMatrix(); first = false;
+    const tip = Math.min(1, Math.abs(s.lean) / 1.3) ** 4; rider.root.position.set(s.x, s.y + tip * .2, s.z); rider.root.rotation.set(0, s.heading, 0); rider.body.rotation.set(s.pitch, 0, s.lean, 'YXZ'); rider.spin.value = s.wheel % 6.28318; rider.brake.value = input.brake || input.slide ? 1 : 0;
+    const fx = Math.sin(s.heading), fz = Math.cos(s.heading); U.headPos.value.set(s.x + fx * .72, s.y + .85, s.z + fz * .72); U.headDir.value.set(fx, -.075, fz).normalize(); shake = Math.max(0, shake - dt * 2.6);
+    if (free) { offset(0); camera.position.fromArray(free.eye); camera.lookAt(...free.at); camera.fov = free.fov ?? 50; camera.updateProjectionMatrix(); return; }
+    if (cine || mode === 'intro') { const v = film.update(s, dt, t); camera.position.fromArray(v.eye); camera.position.y = Math.max(.18, camera.position.y); camera.lookAt(...v.at); camera.rotateZ(v.roll); camera.fov = cine ? Math.min(82, Math.atan(Math.tan(v.fov * Math.PI / 360) * 1.6) * 360 / Math.PI) : v.fov; offset(cine ? 0 : .21); camera.updateProjectionMatrix(); return; }
+    offset(blend * .21);
+    // chase camera: hangs on the direction of travel, so a slide shows the scooter's flank
+    const [dist, hgt, look, off] = CAMS[camMode], k = first ? 1 : 1 - Math.exp(-(3.4 + Math.abs(s.speed) * .09) * dt), aim = Math.abs(s.speed) < 1.2 ? s.heading : s.dir + s.slip * .35; let dy = aim - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw += dy * k;
+    const D = dist + Math.abs(s.speed) * .05 + (s.throttle - input.brake * .8) * .25, sx = Math.sin(yaw), sz = Math.cos(yaw); let use = D; for (let d = 1; d <= D; d += .35) if (world.clear(s.x - sx * d + sz * off, s.z - sz * d - sx * off, .22)) { use = Math.max(1.5, d - .35); break; } reach = first ? use : use < reach ? use : reach + (use - reach) * (1 - Math.exp(-3 * dt));
+    cp.set(s.x - sx * reach + sz * off, s.y * .6 + hgt - (D - reach) * .12, s.z - sz * reach - sx * off); ct.set(s.x + sx * 3.2, s.y * .6 + look, s.z + sz * 3.2); const j = shake * .09 + Math.max(0, Math.abs(s.speed) - 12) * .0008;
+    camera.position.set(cp.x + Math.sin(t * 61) * j, cp.y + Math.sin(t * 73 + 1) * j, cp.z + Math.sin(t * 67 + 2) * j); camera.lookAt(ct); camera.rotateZ(-Math.max(-.8, Math.min(.8, s.lean)) * .2); const want = 55 + Math.abs(s.speed) * .95; fov = first ? want : fov + (want - fov) * (1 - Math.exp(-4 * dt)); camera.fov = fov;
+    if (blend > 0 && blendFrom) { blend = Math.max(0, blend - dt / 1.5); const e = blend * blend * (3 - 2 * blend); camera.position.lerp(blendFrom.p, e); camera.quaternion.slerp(blendFrom.q, e); camera.fov += (blendFrom.f - camera.fov) * e; }
+    camera.updateProjectionMatrix(); first = false;
   }
   const lampSort = () => { const L = props.lamps.map(l => [Math.hypot(l.head[0] - camera.position.x - dir.x * 9, l.head[2] - camera.position.z - dir.z * 9), l]).filter(a => a[0] < 70).sort((a, b) => a[0] - b[0]).slice(0, NLAMPS); for (let i = 0; i < NLAMPS; i++) { const [d, l] = L[i] ?? [99], f = l ? Math.max(0, 1 - (d / 70) ** 2) * 30 : 0; U.lampPos.array[i].set(...(l?.head ?? [0, -99, 0]), 0); U.lampCol.array[i].set(1 * f, .76 * f, .50 * f, 0); } };
-  let busy = 0;
-  function frame(dt) {
-    t += dt; if (!q.still) U.time.value = t;
-    input.gas = down.has('gas') ? 1 : 0; input.brake = down.has('brake') ? 1 : 0; input.steer = (down.has('left') ? 1 : 0) - (down.has('right') ? 1 : 0);
-    if (playing) { step(s, input, world, dt); hud.update(s, world.street(s.x, s.z), dt); }
+  const hidden = (x, z) => { const dx = x - camera.position.x, dz = z - camera.position.z, d = Math.hypot(dx, dz); return d > 230 || (dx * dir.x + dz * dir.z) / d < Math.cos(Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + .16) - .02; };
+  const panOf = o => { const h = Math.atan2(o.x - s.x, o.z - s.z) - yaw; return -Math.sin(h); };
+  const loud = map.shops.reduce((o, _, i) => { if (i % 7 === 0 && map.shops[i + 6] && /קוקטיילים|מעדנים|בירה|הופעות|מרגריטה/.test(shops[map.shops[i + 5]].sub)) o.push([map.shops[i] / 100, map.shops[i + 1] / 100]); return o; }, []);
+
+  /** the next real corner on the route, in words */
+  function nextTurn(pts) {
+    let d = 0, [px, pz] = [s.x, s.z]; for (let i = 0; i < pts.length - 1 && d < 400; i++) { const [x, z] = pts[i], l = Math.hypot(x - px, z - pz); d += l; if (i > 0 || l > 4) { const a = Math.atan2(x - px, z - pz); let q = i + 1; while (q < pts.length - 1 && Math.hypot(pts[q][0] - x, pts[q][1] - z) < 12) q++; const b = Math.atan2(pts[q][0] - x, pts[q][1] - z), w = Math.atan2(Math.sin(b - a), Math.cos(b - a)); if (l > .5 && Math.abs(w) > .7) { const e = graph.project((x + pts[q][0]) / 2, (z + pts[q][1]) / 2, null, 9)?.e; return `<b>${Math.abs(w) > 2.5 ? '↶ פרסה' : w > 0 ? '↰ שמאלה' : '↱ ימינה'}</b>${e?.name && Math.abs(w) <= 2.5 ? ` ל${e.name}` : ''} · ${Math.max(10, Math.round(d / 10) * 10)} מ׳`; } } [px, pz] = [x, z]; }
+    return null;
+  }
+  const SOUND = { offer: 'offer', accept: 'accept', reject: 'reject', msg: 'msg', picked: 'bag', paid: 'cash', late: 'bad', key: 'key', wrong: 'bad', door: 'door', fine: 'fine', near: 'combo' };
+  function events() {
+    for (const e of J.events.splice(0)) {
+      if (SOUND[e.type]) audio.ui(SOUND[e.type]); if (e.type === 'offer' || e.type === 'accept' || e.type === 'picked' || e.type === 'paid' || e.type === 'reject') { route = null; routeAt = 0; }
+      if (e.type === 'msg') hud.say(e); else if (e.type === 'picked') hud.toast('note', 'השקית בתיבה. לא לנער'); else if (e.type === 'paid') hud.toast('cash', `+${hud.nis(e.pay)} <small>${e.tip ? `טיפ ${hud.nis(e.tip)}` : 'בלי טיפ'}</small>`); else if (e.type === 'late') hud.toast('note', 'איחור. התשלום מתחיל לרדת');
+      else if (e.type === 'spill' && e.by > 6) hud.toast('note', 'משהו נשפך בתיבה'); else if (e.type === 'near') hud.toast('near', `כמעט! +${hud.nis(e.v)}${e.combo > 1 ? ` <small>רצף ×${e.combo}</small>` : ''}`); else if (e.type === 'fine') hud.toast('fine', `<b>${e.name}</b>קנס ${hud.nis(e.sum)}<br><small>עיריית לילה · לתשלום מהמשכורת</small>`); else if (e.type === 'over') finish();
+    }
+    for (const e of traffic.events.splice(0)) {
+      if (e.type === 'honk') { const d = Math.hypot(e.v.x - s.x, e.v.z - s.z); if (d < 60) audio.honk(panOf(e.v), .3 / (1 + d * .09), e.v.kind === 'bus'); } else if (mode !== 'play' || cine) continue;
+      else if (e.type === 'near') { J.nearMiss(e.gap, s.speed); audio.whoosh(panOf(e)); } else if (e.type === 'bump') hud.toast('note', ['״היי!! אני הולך פה!״', '״יא אללה, תסתכל קדימה!״', '״זו מדרכה, לא נתיב!״'][e.p.id % 3]);
+    }
+  }
+  function game(dt) {                                      // the shift, the law and what the HUD needs to know
+    J.update(dt, s); const T = J.target; for (const k of law.update(dt, s, T)) J.fine(k);
+    if (T && (routeAt -= dt) <= 0) { routeAt = 1.2; route = graph.route(s.x, s.z, T.x, T.z)?.pts ?? null; turn = route && nextTurn(route); } else if (!T) route = turn = null;
+    const d = T ? Math.hypot(T.x - s.x, T.z - s.z) : 0, slow = Math.abs(s.speed) >= 1.4; marker.set(T, J.phase === 'toDrop' || J.phase === 'door', camera.position);
+    tell = s.down > 0 ? { text: 'אאוץ׳' } : J.phase === 'cooking' ? { text: 'אורזים לך…', fill: J.hold } : T && d < 14 && J.phase !== 'door' ? { text: slow || d < 5.2 ? 'לעצור בתוך העיגול' : 'עוד קצת, לתוך העיגול' } : law.walk > .7 ? { text: 'לרדת מהמדרכה!', warn: true } : J.phase === 'idle' && J.time > 3 ? { text: 'מחכים להזמנה…' } : null;
+    hud.update(s, world.street(s.x, s.z), dt, J, { yaw, route, target: T, drop: J.phase === 'toDrop' || J.phase === 'door', turn, prompt: tell, cops: traffic.V.filter(v => v.police && Math.hypot(v.x - s.x, v.z - s.z) < 130) });
+  }
+  function frame(dt, draw = true) {
+    if (mode !== 'pause' && mode !== 'slip') {
+      t += dt; if (!q.still) U.time.value = t; idle += dt; const hands = down.size > 0; if (hands) idle = 0; if (mode === 'intro' || cine) { if (hands && mode !== 'intro') { if (auto) { auto = false; pilot.clear(); } } else if (!auto && (mode === 'intro' || idle > 2.5)) { auto = true; pilot.roam(s); } } else if (!api?.auto) auto = false;
+      if (api?.auto && mode === 'play' && !cine) { const T = J.target; if (!T) pilot.clear(); else if (!pilot.goal || pilot.goal[0] !== T.x || pilot.goal[1] !== T.z) pilot.to(s, T.x, T.z); auto = true; }
+      if (auto) { if (pilot.drive(s, input, dt, { cruise: api?.auto ? 13 : 10.5, stop: !!api?.auto }) && !api?.auto) pilot.roam(s); if (input.reset) reset(); if (!pilot.path) { input.gas = input.steer = 0; input.brake = s.speed > .2 ? 1 : 0; } }
+      else { input.gas = down.has('gas') ? 1 : 0; input.brake = down.has('brake') ? 1 : 0; input.slide = down.has('slide') ? 1 : 0; input.steer = (down.has('left') ? 1 : 0) - (down.has('right') ? 1 : 0); }
+      const on = !q.still || q.live; if (on) { traffic.update(Math.min(dt, .1), s, hidden, true); step(s, input, world, dt); } if (s.impact > .6) shake = Math.max(shake, Math.min(1, s.impact / 8));
+      if (mode === 'play' && !cine) game(Math.min(dt, .1)); events();
+      if ((nearAt -= dt) < 0) { nearAt = .25; nearBy = { bar: loud.reduce((m, [x, z]) => Math.max(m, 1 - Math.hypot(x - s.x, z - s.z) / 26), 0), traffic: traffic.density(s.x, s.z), crowd: Math.min(1, traffic.P.filter(p => Math.hypot(p.x - s.x, p.z - s.z) < 14).length / 6) }; } audio.update(s, nearBy);
+    }
     place(dt); camera.updateMatrixWorld(); camera.getWorldDirection(dir); dome.position.copy(camera.position);
-    const { x, z } = camera.position; busy = city.update(x, z, 1); ground.update(x, z); props.update(x, z, dir, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect)); lampSort();
+    if (!draw) return; const { x, z } = camera.position, half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect); city.update(x, z, 1); ground.update(x, z); props.update(x, z, dir, half); actors.update(traffic, camera.position, dir, half); lampSort();
     renderer.info.reset(); mirror.render(renderer, scene, camera); post.render();
   }
-  place(0); camera.getWorldDirection(dir); lampSort(); capture(s.x, s.z); progress(.95, 'עוד רגע…'); frame(0); await new Promise(r => setTimeout(r, 30));
-  $('go').disabled = false; $('load').textContent = 'להתחיל משמרת';
-  const play = () => { playing = true; $('intro').classList.add('off'); $('hud').hidden = false; $('view').focus(); }; $('go').onclick = play;
-  const api = window.__game = { s, world, map, renderer, camera, scene, post, props, city, mirror, U, input, frame, play, reset, capture, down, backend: renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2', view: f => { free = f; first = true; }, cam: i => { camMode = i; first = true; }, settle() { while (city.update(camera.position.x, camera.position.z, 8)); }, stats: () => ({ calls: renderer.info.render.drawCalls, tris: renderer.info.render.triangles }) };
-  if (!q.still) { let last = performance.now(); renderer.setAnimationLoop(now => { const dt = (now - last) / 1000; last = now; frame(dt); }); }
+  let api = null; traffic.update(.016, s, hidden, false); film.start(s); place(0); camera.getWorldDirection(dir); lampSort(); capture(s.x, s.z); progress(.95, 'עוד רגע…'); frame(0); await new Promise(r => setTimeout(r, 30));
+  $('go').disabled = false; $('load').textContent = 'להתחיל משמרת'; $('go').focus();
+  api = window.__game = { s, world, map, graph, traffic, session: J, places, law, pilot, film, audio, actors, renderer, camera, scene, post, props, city, mirror, U, input, frame, play, reset, capture, down, auto: false, setCine, setMode, live: v => { q.live = v; }, get mode() { return mode; }, backend: renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2', view: f => { free = f; first = true; }, cam: i => { camMode = i; first = true; }, settle() { while (city.update(camera.position.x, camera.position.z, 8)); }, stats: () => ({ calls: renderer.info.render.drawCalls, tris: renderer.info.render.triangles }) };
+  // ?sparse: the game runs at full rate but only draws now and then, so it can be played through on a machine without a GPU
+  if (arg.has('sparse')) { let last = performance.now(), drawn = 0; setInterval(() => { const now = performance.now(), dt = Math.min(.1, (now - last) / 1000), draw = api.draw || now - drawn > 15000; last = now; frame(dt, draw); if (draw) { api.draw = false; api.drawn = (api.drawn ?? 0) + 1; drawn = last = performance.now(); } }, 16); }
+  else if (!q.still) { let last = performance.now(); renderer.setAnimationLoop(now => { const dt = Math.min(.25, (now - last) / 1000); last = now; frame(dt); }); }
   return api;
 }
 window.__boot = true;

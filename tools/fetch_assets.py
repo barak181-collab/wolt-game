@@ -6,7 +6,7 @@ from PIL import Image
 CACHE = sys.argv[1]; UA = {"User-Agent": "asset-fetch/1.0"}
 # slot -> (asset, resolution, real-world size in metres)
 SETS = {"asphalt": ("asphalt_04", "2k", 3), "pavers": ("concrete_pavers", "2k", 1.6), "plaster": ("painted_plaster_wall", "1k", 2.4), "concrete": ("concrete_floor_worn_001", "1k", 3),
-        "grass": ("leafy_grass", "1k", 2), "bark": ("bark_platanus", "1k", 1), "shutter": ("painted_metal_shutter", "1k", 2)}
+        "sand": ("coast_sand_01", "1k", 15), "grass": ("leafy_grass", "1k", 2), "bark": ("bark_platanus", "1k", 1), "shutter": ("painted_metal_shutter", "1k", 2)}
 # the first two are apartments, the rest shops, cafes and bars
 HDRIS = ["kiara_interior", "hotel_room", "comfy_cafe", "decor_shop", "bush_restaurant", "gear_store", "colorful_studio", "anniversary_lounge", "cowboy_town_saloon"]
 def get(url, path=None):

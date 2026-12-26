@@ -10,6 +10,7 @@ Textures and interior panoramas: [Poly Haven](https://polyhaven.com), CC0.
 | [concrete_pavers](https://polyhaven.com/a/concrete_pavers) | pavers | Amal Kumar |
 | [painted_plaster_wall](https://polyhaven.com/a/painted_plaster_wall) | plaster | Amal Kumar |
 | [concrete_floor_worn_001](https://polyhaven.com/a/concrete_floor_worn_001) | concrete | Dimitrios Savva, Rico Cilliers |
+| [coast_sand_01](https://polyhaven.com/a/coast_sand_01) | sand | Rob Tuytel |
 | [leafy_grass](https://polyhaven.com/a/leafy_grass) | grass | Charlotte Baglioni |
 | [bark_platanus](https://polyhaven.com/a/bark_platanus) | bark | Dimitrios Savva |
 | [painted_metal_shutter](https://polyhaven.com/a/painted_metal_shutter) | shutter | Dario Barresi, Rico Cilliers, Charlotte Baglioni |

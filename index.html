@@ -3,27 +3,33 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ינשוף · משמרת לילה</title>
-<meta name="claude:search" content="A 3D browser game in Hebrew: ride a delivery scooter through central Tel Aviv at night after rain, from Dizengoff to Rothschild, on real OpenStreetMap streets. Third-person view, wet reflections, neon signs, Bauhaus facades. An open-world night driving game in Three.js.">
+<meta name="claude:search" content="A 3D browser game in Hebrew: work a night shift delivering food on a scooter through central Tel Aviv after rain, on real OpenStreetMap streets from the beach to Begin Road. Accept orders, dodge traffic, keep the food whole, crack door codes, collect tips and fines, get a payslip. Open-world driving in Three.js with a 9:16 film camera.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/src/ui.css">
 </head>
 <body>
 <canvas id="view" aria-label="תל אביב בלילה"></canvas>
 <main id="hud" hidden>
-  <div id="brand"><canvas class="owl" aria-hidden="true"></canvas><b>ינשוף</b><time id="clock">23:40</time></div>
-  <div id="sign" role="status"><span id="street"></span><small>תל אביב–יפו</small></div>
+  <div id="brand"><canvas class="owl" aria-hidden="true"></canvas><div><b id="money">₪0</b><span><time id="clock">23:40</time> · <span id="left"></span></span></div></div>
+  <div id="sign" role="status"><span id="street"></span><small id="turn">תל אביב–יפו</small></div>
+  <article id="docket" aria-live="polite" hidden></article>
+  <ol id="chat" aria-live="polite"></ol>
+  <div id="toasts" role="status"></div>
+  <div id="prompt" role="status" hidden><i></i><span></span></div>
+  <div id="door" role="group" aria-label="קוד לבניין" hidden></div>
   <canvas id="mini" aria-label="מפה"></canvas>
   <div id="speed"><svg viewBox="0 0 120 120" aria-hidden="true"><path class="t" d="M27 93a47 47 0 1 1 66 0"/><path id="arc" d="M27 93a47 47 0 1 1 66 0" pathLength="251"/></svg><output id="spd">0</output><span>קמ״ש</span></div>
-  <ul id="keys"><li><kbd>W</kbd> גז</li><li><kbd>S</kbd> בלם</li><li><kbd>A</kbd><kbd>D</kbd> היגוי</li><li><kbd>C</kbd> מצלמה</li><li><kbd>R</kbd> חזרה לכביש</li></ul>
+  <ul id="keys"><li><kbd>W</kbd> גז</li><li><kbd>S</kbd> בלם</li><li><kbd>A</kbd><kbd>D</kbd> היגוי</li><li><kbd>רווח</kbd> החלקה</li><li><kbd>C</kbd> מצלמה</li><li><kbd>H</kbd> צופר</li><li><kbd>R</kbd> חזרה לכביש</li><li><kbd>V</kbd> צילום 9:16</li><li><kbd>Esc</kbd> הפסקה</li></ul>
 </main>
 <section id="intro">
-  <canvas class="owl" aria-hidden="true"></canvas>
-  <h1>ינשוף</h1>
-  <p>משמרת לילה בתל אביב. הגשם נגמר, הכביש עוד רטוב.</p>
+  <div class="title"><canvas class="owl" aria-hidden="true"></canvas><h1>ינשוף</h1></div>
+  <p>משמרת לילה בתל אביב. הגשם נגמר, הכביש עוד רטוב, ומישהו ברוטשילד מחכה לראמן.</p>
   <button id="go" disabled><span id="load">מכינים את העיר…</span><i id="bar"></i></button>
   <p id="fail" role="alert" hidden></p>
   <footer>מפה: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">תורמי OpenStreetMap</a>. המסעדות והמותג בדיוניים.</footer>
 </section>
+<section id="pause" role="dialog" aria-label="הפסקה" hidden><h2>הפסקת סיגריה</h2><p>המשמרת עצרה. האוכל לא מתקרר.</p><button id="resume">להמשיך לרכוב</button><button id="quit" class="ghost">לסיים משמרת ולקבל תלוש</button><button id="sound" class="ghost">להשתיק</button></section>
+<section id="slip" role="dialog" aria-label="תלוש שכר" hidden><article></article><button id="again">עוד משמרת</button></section>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

@@ -4,6 +4,8 @@ import * as THREE from 'three/webgpu';
 import { abs, attribute, dot, float, fract, instanceIndex, instancedBufferAttribute, max, min, mix, mx_noise_float, normalGeometry, normalize, positionGeometry, positionLocal, positionWorld, saturate, select, sin, step, texture, uniform, varying, vec2, vec3, vec4, cos } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { plateTexture } from './signs.js';
+import { FLAG } from './vehicles.js';
+import { PAINTS, tagged } from './actors.js';
 import { U, lit, rng, smoothstep } from '../env.js';
 
 export async function loadModel(name) {
@@ -53,7 +55,7 @@ function ficus(seed) {                                    // Ficus microcarpa: f
 /** distance-binned instancing of one placement list */
 class Swarm {
   constructor(group, items, lods, cap) {                  // items: {x,z,m:Matrix4,v,c?}; lods: [{r, parts:[variant -> [geo, mat]]}]
-    this.items = items; this.lods = lods.map(l => ({ r: l.r, layer: l.layer ?? 0, sets: l.parts.map(ps => ps.map(([g0, m]) => { const n = l.cap ?? cap, g = items[0]?.c ? g0.clone() : g0; if (g !== g0) g.setAttribute('icol', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); const i = new THREE.InstancedMesh(g, m, n); i.frustumCulled = false; i.count = 0; i.layers.set(l.layer ?? 0); group.add(i); return i; })) }));
+    this.items = items; this.lods = lods.map(l => ({ r: l.r, layer: l.layer ?? 0, sets: l.parts.map(ps => ps.map(([g0, m]) => { const n = l.cap ?? cap, g = items[0]?.c ? g0.clone() : g0; if (g !== g0) g.setAttribute('icol', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3)); if (items[0]?.mot) g.setAttribute('mot', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4)); const i = new THREE.InstancedMesh(g, m, n); i.frustumCulled = false; i.count = 0; i.layers.set(l.layer ?? 0); group.add(i); return i; })) }));
     this.grid = new Map(); for (const it of items) { const k = `${it.x >> 6},${it.z >> 6}`; (this.grid.get(k) ?? this.grid.set(k, []).get(k)).push(it); }
   }
   update(x, z, fx, fz, half) {                             // skip what is well outside the view wedge; refreshed every 3 m or 7 degrees
@@ -63,9 +65,9 @@ class Swarm {
     for (let i = -g; i <= g; i++) for (let j = -g; j <= g; j++) for (const it of this.grid.get(`${(x >> 6) + i},${(z >> 6) + j}`) ?? []) {
       const dx = it.x - x, dz = it.z - z, d = Math.hypot(dx, dz); if (d > R || (half < 9 && d > 26 && Math.abs(dx * fz - dz * fx) * ca - (dx * fx + dz * fz) * sa > 11)) continue;
       const l = this.lods.find(l => d < l.r), set = l?.sets[it.v % l.sets.length]; if (!set) continue;
-      for (const m of set) if (m.count < m.instanceMatrix.count) { m.setMatrixAt(m.count, it.m); if (it.c) it.c.toArray(m.geometry.attributes.icol.array, m.count * 3); m.count++; }
+      for (const m of set) if (m.count < m.instanceMatrix.count) { m.setMatrixAt(m.count, it.m); if (it.c) it.c.toArray(m.geometry.attributes.icol.array, m.count * 3); if (it.mot) m.geometry.attributes.mot.array.set(it.mot, m.count * 4); m.count++; }
     }
-    for (const l of this.lods) for (const s of l.sets) for (const m of s) { m.instanceMatrix.needsUpdate = true; if (m.geometry.attributes.icol) m.geometry.attributes.icol.needsUpdate = true; m.visible = m.count > 0; }
+    for (const l of this.lods) for (const s of l.sets) for (const m of s) { m.instanceMatrix.needsUpdate = true; for (const k of ['icol', 'mot']) if (m.geometry.attributes[k]) m.geometry.attributes[k].needsUpdate = true; m.visible = m.count > 0; }
   }
 }
 const M = (x, y, z, ry = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s));
@@ -74,26 +76,7 @@ const bx = (w, h, d, x, y, z, ry = 0) => new THREE.BoxGeometry(w, h, d).rotateY(
 const cy = (r0, r1, h, x, y, z, s = 14) => new THREE.CylinderGeometry(r0, r1, h, s).translate(x, y, z).toNonIndexed();
 const merge = a => mergeGeometries(a.map(g => g.index ? g.toNonIndexed() : g));
 
-const CAR = { hatch: { W: .86, h: 1.52, belt: .93, a: [.80, .10], c: [-1.62, -1.40], f: 1.9, b: -1.98, hl: [.68, .62], tl: [.70, .92], py: .80 }, sedan: { W: .90, h: 1.46, belt: .92, a: [.86, .06], c: [-1.42, -.98], f: 2.1, b: -2.3, hl: [.66, .60], tl: [.72, .86], py: .74 }, suv: { W: .93, h: 1.71, belt: 1.08, a: [.82, .10], c: [-1.86, -1.70], f: 2.0, b: -2.15, hl: [.70, .78], tl: [.72, 1.05], py: .90 } };
-export function carBody(c, on = 0) {                      // needs a per-instance `icol`. paint / glass / lamps separated per pixel in model space
-  const p = positionGeometry, n = normalGeometry, X = abs(p.x), roof = c.h - .115, k = saturate(p.y.sub(c.belt).div(roof - c.belt)), aa = .006;
-  const inside = d => smoothstep(aa, -aa, d);
-  const side = max(max(max(p.z.sub(mix(float(c.a[0]), float(c.a[1]), k)), mix(float(c.c[0]), float(c.c[1]), k).sub(p.z)), max(float(c.belt + .025).sub(p.y), p.y.sub(roof))), max(float(.035).sub(abs(p.z.add(.42))), float(.55).sub(abs(n.x)).mul(.3)));
-  const lim = float(c.W - .115).sub(k.mul(.20)), ends = max(max(float(c.belt + .05).sub(p.y), p.y.sub(c.h - .075)), max(X.sub(lim), float(.18).sub(abs(n.z)).mul(.3)));
-  const gl = max(inside(side), inside(ends));
-  const el = (cx, cy_, rx, ry, z) => inside(vec2(X.sub(cx).div(rx), p.y.sub(cy_).div(ry)).length().sub(1).mul(.05)).mul(z);
-  const head = el(c.hl[0], c.hl[1], .20, .095, step(c.f - .42, p.z)), wrap = float(c.W).sub(X).add(p.z.sub(c.b)).sub(.20), tq = max(abs(vec2(wrap, p.y.sub(c.tl[1]))).sub(vec2(.13, .055)), 0), tail = inside(tq.length().sub(.035)).mul(step(p.z, c.b + .5)), grille = inside(max(X.sub(.42), abs(p.y.sub(c.hl[1] - .20)).sub(.075))).mul(step(c.f - .25, p.z));
-  const seam = z => smoothstep(.0055, .002, abs(p.z.sub(z))).mul(step(.6, abs(n.x))).mul(step(.32, p.y)).mul(step(p.y, c.belt + .03));
-  const gaps = max(max(seam(c.a[0] + .06), seam(-.42)), max(seam(-1.18), smoothstep(.006, .002, abs(p.y.sub(c.belt - .02).add(p.z.mul(.10)).sub(.10))).mul(step(c.a[0] + .2, p.z)).mul(step(p.z, c.f - .1)).mul(0)));
-  const drops = smoothstep(.45, .62, mx_noise_float(p.mul(95))).mul(.5), film = mx_noise_float(p.mul(3)).mul(.5).add(.5);
-  const paint = varying(attribute('icol', 'vec3'));
-  const col = mix(mix(mix(paint, vec3(.008, .010, .012), gl), vec3(.42, .43, .45), head), vec3(.34, .012, .010), tail).mul(gaps.mul(.9).oneMinus()).mul(grille.mul(.94).oneMinus());
-  const m = lit({ color: col, rough: mix(mix(float(.24).add(film.mul(.08)).sub(drops.mul(.2)), float(.04), gl), float(.10), max(head, tail)).add(grille.mul(.4)), metal: mix(float(.25), float(0), gl).mul(tail.oneMinus()), spec: true, env: 1.5,
-    glow: on ? vec3(1, .93, .8).mul(head.mul(9)).add(vec3(1, .02, .015).mul(tail.mul(2.6))) : null });
-  return m;
-}
-
-export async function buildProps(map, sets, leafTex, sceneInfo) {
+export async function buildProps(map, sets, leafTex, sceneInfo, kit) {
   const group = new THREE.Group(); group.name = 'props'; const swarms = [];
   // trees
   const ao = varying(attribute('ao2', 'vec2')), lf = texture(leafTex, attribute('uv', 'vec2')), hue = mix(vec3(.86, .98, .74), vec3(1.12, 1.02, .82), ao.y);
@@ -111,12 +94,10 @@ export async function buildProps(map, sets, leafTex, sceneInfo) {
   const lamps = rows(map.lamps, 5, ([x, z, nx, nz, w]) => { const q = { x: x / 100, z: z / 100, v: 0, w, nx, nz }; q.m = M(q.x, .13, q.z, Math.atan2(-nz, nx)); q.head = [q.x + nx * 1.7, 8.05, q.z + nz * 1.7]; return q; });
   swarms.push(new Swarm(group, lamps, [{ r: 420, cap: 700, parts: [[[pole, steel], [led, ledM]]] }]));
   // parked cars
-  const names = ['hatch', 'sedan', 'suv'], mods = await Promise.all(names.map(loadModel)), rub = lit({ color: '#0d0d0e', rough: .72, env: .3 }), rimM = lit({ color: '#8b8d90', rough: .28, metal: .85, spec: true }), blk = lit({ color: '#101113', rough: .45, env: .5 }), pl = plateTexture(), pRow = varying(attribute('icol', 'vec3')).z.mul(64).fract().mul(8).floor(), pu = select(normalGeometry.z.lessThan(0), positionGeometry.x.negate(), positionGeometry.x).div(.52).add(.5), plateOf = (y, back) => lit({ color: texture(pl, vec2(pu, pRow.add(select(normalGeometry.z.lessThan(0), positionGeometry.y.sub(back), positionGeometry.y.sub(y)).div(.11).add(.5).clamp(.02, .98)).div(8))).rgb, rough: .4 }), plates = names.map(n => plateOf(.42, CAR[n].py)), plate = lit({ color: '#d9a50a', rough: .4 });
-  const paints = ['#e9e9e6', '#e4e5e3', '#dcdedd', '#a7abad', '#8c9093', '#3a3d41', '#121315', '#1c2f4d', '#6b1414'].map(c => new THREE.Color(c)), body = [0, 1].flatMap(on => names.map(n => carBody(CAR[n], on))), mp = i => ({ body: body[i], under: blk, tire: rub, rim: rimM, mirror: blk, trim: blk, plate: plates[i % 3] });
-  const tagged = (c, i) => { const q = c.clone(); q.b = (Math.floor(q.b * 64) + (i + .5) / 8) / 64; return q; };   // the plate number rides in the low bits of the blue channel
-  const cars = rows(map.cars, 5, ([x, z, h, v, c]) => ({ x: x / 100, z: z / 100, h, v: v + ((x * 13 + z * 7) % 11 === 3 ? 3 : 0), c: tagged(paints[c], (x * 31 + z * 17) & 7), m: M(x / 100, 0, z / 100, h) }));
-  const L = (l, r, cap) => ({ r, cap, parts: [...mods, ...mods].map((m, i) => Object.entries(m[l]).map(([k, g]) => [g, mp(i)[k]])) });
-  swarms.push(new Swarm(group, cars, [L(0, 22, 40), L(1, 95, 260), L(2, 300, 900)]));
+  const names = ['hatch', 'sedan', 'suv'], mods = await Promise.all(names.map(loadModel)), rub = lit({ color: '#0d0d0e', rough: .72, env: .3 }), rimM = lit({ color: '#8b8d90', rough: .28, metal: .85, spec: true }), blk = lit({ color: '#101113', rough: .45, env: .5 }), plate = lit({ color: '#d9a50a', rough: .4 });
+  const cars = rows(map.cars, 5, ([x, z, h, v, c]) => ({ x: x / 100, z: z / 100, h, v, c: new THREE.Color(...tagged(PAINTS[c], (x * 31 + z * 17) & 7)), mot: [(x * 7 + z) % 6, (x * 13 + z * 7) % 41 === 3 ? FLAG.lights : 0, 0, h], m: M(x / 100, 0, z / 100, h) }));
+  const L = (l, r, cap) => ({ r, cap, parts: mods.map((m, i) => Object.entries(m[l]).map(([k, g]) => [g, kit.car[names[i]][k]])) });
+  swarms.push(new Swarm(group, cars, [L(0, 15, 24), L(1, 80, 220), L(2, 260, 900)]));
   // street furniture from OSM points
   const wood = lit({ color: texture(sets.bark.diff, positionWorld.xy.mul(.8)).rgb.mul(vec3(1.0, .72, .48)), rough: .45, spec: true, env: .5 }), grey = lit({ color: '#50555a', rough: .45, metal: .4, spec: true }), green = lit({ color: '#1f4d3a', rough: .4, spec: true }), red = lit({ color: '#8e1512', rough: .4, spec: true }), glassP = lit({ color: '#0b0f12', rough: .05, spec: true, env: 2 });
   const adM = new THREE.MeshBasicNodeMaterial(); adM.colorNode = mix(vec3(.10, .34, .42), vec3(.95, .62, .20), smoothstep(.5, 1.9, positionGeometry.y)).mul(1.3).mul(step(.12, abs(fract(positionGeometry.y.mul(1.7).add(positionGeometry.z)).sub(.5))).mul(.35).add(.65)); adM.fog = true;
@@ -126,14 +107,8 @@ export async function buildProps(map, sets, leafTex, sceneInfo) {
   const stop = [[merge([bx(.07, 2.5, .07, -1.8, 1.25, -.65), bx(.07, 2.5, .07, 1.8, 1.25, -.65), bx(4.1, .11, 1.7, 0, 2.52, 0), bx(3.0, .05, .36, -.1, .46, -.42), bx(.16, 2.1, 1.25, 1.86, 1.15, 0)]), steel], [bx(3.6, 1.9, .02, 0, 1.3, -.66), glassP], [merge([bx(.17, 1.75, 1.05, 1.86, 1.2, 0), bx(3.9, .02, .06, 0, 2.455, .4)]), adM]];
   const bike = [[merge([bx(.5, 1.15, .22, 0, .57, 0), ...[1, 2, 3, 4].map(i => bx(.12, .8, .12, i * .8, .4, 0))]), green]], rec = [[merge([bx(1.2, 1.35, 1.0, 0, .68, 0), bx(1.25, .08, 1.05, 0, 1.39, 0)]), lit({ color: '#c46a10', rough: .4, spec: true })]], hyd = [[merge([cy(.09, .11, .6, 0, .3, 0, 16), cy(.11, .11, .08, 0, .6, 0, 16), new THREE.CylinderGeometry(.05, .05, .32, 12).rotateZ(1.5708).translate(0, .42, 0)]), red]];
   const furn = rows(map.props, 4, ([x, z, a, k]) => ({ x: x / 100, z: z / 100, v: k, m: M(x / 100, .14, z / 100, a) })); swarms.push(new Swarm(group, furn, [{ r: 160, cap: 120, parts: [bench, bin, stop, bike, rec, hyd] }]));
-  // traffic signals: 40 s cycle, crossing directions out of phase
-  const ph = varying(attribute('icol', 'vec3')).x, cyc = fract(U.time.add(9).div(40).add(ph.mul(.5))), sg = new THREE.MeshBasicNodeMaterial(), gy = positionGeometry.y, face = smoothstep(.088, .078, vec2(positionGeometry.x, fract(gy.sub(2.45).div(.27)).sub(.5).mul(.27)).length()), slot = gy.sub(2.45).div(.27).floor();
-  const go = step(cyc, .45), amber = step(.45, cyc).mul(step(cyc, .5)), red2 = step(.5, cyc); sg.fog = true;
-  sg.colorNode = mix(vec3(.004), vec3(1, .03, .015).mul(red2).mul(step(1.5, slot)).add(vec3(1, .42, .02).mul(amber).mul(step(.5, slot)).mul(step(slot, 1.5))).add(vec3(.03, 1, .42).mul(go).mul(step(slot, .5))).mul(13).add(.012), face);
-  const sigs = rows(map.signals, 4, ([x, z, a, k]) => ({ x: x / 100, z: z / 100, v: 0, c: new THREE.Color(k, 0, 0), m: M(x / 100, .13, z / 100, a) }));
-  swarms.push(new Swarm(group, sigs, [{ r: 260, cap: 120, parts: [[[merge([cy(.055, .06, 3.4, 0, 1.7, -.1, 14), bx(.27, .88, .16, 0, 2.855, 0)]), steel], [new THREE.PlaneGeometry(.24, .81).translate(0, 2.855, .084), sg]]] }]));
   // delivery and private scooters parked on the pavement edge, where Tel Aviv leaves them
-  const [sc0, sc1, sc2] = await loadModel('scooter'), R = rng(99), solid = new Map(), hash = (x, z) => `${x >> 1},${z >> 1}`; for (const a of [trees, lamps, furn, sigs]) for (const o of a) solid.set(hash(o.x, o.z), 1);
+  const [sc0, sc1, sc2] = await loadModel('scooter'), R = rng(99), solid = new Map(), hash = (x, z) => `${x >> 1},${z >> 1}`; for (const a of [trees, lamps, furn]) for (const o of a) solid.set(hash(o.x, o.z), 1);
   const body2 = lit({ color: varying(attribute('icol', 'vec3')), rough: .24, metal: .1, spec: true, env: 1.4 }), lens = lit({ color: '#9aa0a4', rough: .08, spec: true }), tl = lit({ color: '#5a0808', rough: .15, spec: true });
   const sm = { paint: body2, black: rub, seat: blk, metal: rimM, tire: rub, head: lens, tail: tl, blink: lit({ color: '#a8560c', rough: .2 }), glassm: rimM, plate }, tone = ['#e8e8e4', '#17181a', '#7a1512', '#20344e', '#b9bcbe', '#d8cfb6'].map(c => new THREE.Color(c)), bikes = [];
   for (const c of map.curbs) { let skip = 9; for (let i = 4; i < c.k.length - 4; i++) { if (--skip > 0 || c.k[i] !== 1 && c.k[i] !== 0) continue; skip = 6 + R() * 40 | 0; const nx = c.n[i * 2], nz = c.n[i * 2 + 1], n = 1 + (R() * 4 | 0);

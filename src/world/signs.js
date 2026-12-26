@@ -1,7 +1,7 @@
 // Original Hebrew shop signs, drawn to one atlas. Three constructions: neon tube, lightbox, halo-lit letters.
 import * as THREE from 'three/webgpu';
 import '@fontsource/rubik/hebrew-900.css'; import '@fontsource/rubik/hebrew-500.css'; import '@fontsource/secular-one/hebrew-400.css';
-import '@fontsource/karantina/hebrew-700.css'; import '@fontsource/suez-one/hebrew-400.css'; import '@fontsource/heebo/hebrew-800.css'; import '@fontsource/heebo/latin-800.css'; import '@fontsource/rubik/latin-500.css';
+import '@fontsource/karantina/hebrew-700.css'; import '@fontsource/suez-one/hebrew-400.css'; import '@fontsource/heebo/hebrew-800.css'; import '@fontsource/heebo/latin-800.css'; import '@fontsource/rubik/latin-500.css'; import '@fontsource/rubik/latin-900.css';
 
 const FONTS = ['900 {}px Rubik', '400 {}px "Secular One"', '700 {}px Karantina', '400 {}px "Suez One"', '800 {}px Heebo'];
 export const COLS = 4, ROWS = 16;                                  // 1024x256 cells: 32 fascia + 32 blade halves
