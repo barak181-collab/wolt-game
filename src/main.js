@@ -20,6 +20,8 @@ import { createPlaces, createSession } from './game/session.js';
 import { createPilot } from './game/autopilot.js';
 import { createCinema } from './game/cinema.js';
 import { along } from './game/graph.js';
+import { createGovernor } from './game/governor.js';
+import { buildWake } from './world/wake.js';
 import { buildMarker } from './world/marker.js';
 
 const Q = { low: { dpr: .75, msaa: 0, ao: false, haze: 7, mirror: .35 }, medium: { dpr: 1, msaa: 4, ao: true, haze: 10, mirror: .5 }, high: { dpr: 1.5, msaa: 4, ao: true, haze: 16, mirror: .6 } };
@@ -53,7 +55,7 @@ async function boot() {
   scene.add(ground.group, city.group, props.group, actors.group, rider.root);
 
   const spawn = { x: -18, z: -625, heading: 0 }, near = world.street(spawn.x, spawn.z), at0 = [near?.t[0] ?? spawn.x, near?.t[1] ?? spawn.z, near?.heading ?? 0];
-  const s = createScooter(...at0), places = createPlaces(map, shops, graph, world), audio = createAudio(), pilot = createPilot({ graph, world, traffic }), law = createLaw(graph, traffic, world), marker = buildMarker(); scene.add(marker.group);
+  const s = createScooter(...at0), places = createPlaces(map, shops, graph, world), audio = createAudio(), pilot = createPilot({ graph, world, traffic }), law = createLaw(graph, traffic, world), marker = buildMarker(), wake = buildWake(); scene.add(marker.group, wake.group);
   while (city.update(s.x, s.z, 6)) { progress(.8); await new Promise(r => setTimeout(r)); }
 
   // image-based light: photograph the street itself once, so paint and glass mirror the real neon
@@ -88,11 +90,11 @@ async function boot() {
   addEventListener('keyup', e => down.delete(MAP[e.code])); addEventListener('blur', () => { down.clear(); if (mode === 'play' && !cine && !api.auto && !arg.has('bg')) setMode('pause'); }); addEventListener('resize', size);
 
   // ---------------------------------------------------------------- frame
-  const CAMS = [[4.1, 1.9, 1.15, 0], [7.0, 3.0, 1.4, 0], [2.5, 1.4, 1.15, .5]], cp = new THREE.Vector3(), ct = new THREE.Vector3(), dir = new THREE.Vector3(); let yaw = s.heading, first = true, free = null, t = 0, shake = 0, fov = 58, blend = 0, blendFrom = null, reach = 4;
+  const CAMS = [[4.1, 1.9, 1.15, 0], [7.0, 3.0, 1.4, 0], [2.5, 1.4, 1.15, .5]], cp = new THREE.Vector3(), ct = new THREE.Vector3(), dir = new THREE.Vector3(); let yaw = s.heading, first = true, host = null, legF = 0, legWas = 0, free = null, t = 0, shake = 0, fov = 58, blend = 0, blendFrom = null, reach = 4;
   // the title sits on the right, so the start screen frames its subject left of centre
   const offset = k => { if (k > .001) camera.setViewOffset(1000, 1000, k * 1000, 0, 1000, 1000); else if (camera.view?.enabled) camera.clearViewOffset(); };
   function place(dt) {
-    const tip = Math.min(1, Math.abs(s.lean) / 1.3) ** 4; rider.root.position.set(s.x, s.y + tip * .2, s.z); rider.root.rotation.set(0, s.heading, 0); rider.body.rotation.set(s.pitch, 0, s.lean, 'YXZ'); rider.spin.value = s.wheel % 6.28318; rider.brake.value = input.brake || input.slide ? 1 : 0;
+    const tip = Math.min(1, Math.abs(s.lean) / 1.3) ** 4; rider.root.position.set(s.x, s.y + tip * .2, s.z); rider.root.rotation.set(0, s.heading, 0); const st = Math.abs(s.speed) < 1.3 && s.down <= 0 ? 1 : 0; legF += (st - legF) * (first || q.still ? 1 : 1 - Math.exp(-(st ? 7 : 10) * dt)); if (Math.abs(legF - legWas) > .002) rider.setLeg(legWas = legF); rider.body.rotation.set(s.pitch, 0, s.lean - legF * .04, 'YXZ'); rider.spin.value = s.wheel % 6.28318; rider.brake.value = input.brake || input.slide ? 1 : 0;
     const fx = Math.sin(s.heading), fz = Math.cos(s.heading); U.headPos.value.set(s.x + fx * .72, s.y + .85, s.z + fz * .72); U.headDir.value.set(fx, -.075, fz).normalize(); shake = Math.max(0, shake - dt * 2.6);
     if (free) { offset(0); camera.position.fromArray(free.eye); camera.lookAt(...free.at); camera.fov = free.fov ?? 50; camera.updateProjectionMatrix(); return; }
     if (cine || mode === 'intro') { const v = film.update(s, dt, t); camera.position.fromArray(v.eye); camera.position.y = Math.max(.18, camera.position.y); camera.lookAt(...v.at); camera.rotateZ(v.roll); camera.fov = cine ? Math.min(82, Math.atan(Math.tan(v.fov * Math.PI / 360) * 1.6) * 360 / Math.PI) : v.fov; offset(cine ? 0 : .21); camera.updateProjectionMatrix(); return; }
@@ -128,7 +130,10 @@ async function boot() {
     }
   }
   function game(dt) {                                      // the shift, the law and what the HUD needs to know
-    J.update(dt, s); const T = J.target; for (const k of law.update(dt, s, T)) J.fine(k);
+    J.update(dt, s); const T = J.target;
+    // somebody waits at the door: the kitchen's runner with the bag, or the customer
+    if (T?.door) { const [x, z, nx, nz] = T.door; if (host?.of !== T.door) { host = { of: T.door, x: x + nx * 1.15, z: z + nz * 1.15, look: Math.floor(Math.abs(x * 7 + z * 3)) % 40, size: .97 + (Math.abs(x) % 1) * .07, phase: 0, gait: 0 }; host.h = Math.atan2(nx, nz); } }
+    if (host) { const dx = s.x - host.x, dz = s.z - host.z, d = Math.hypot(dx, dz); if (d > 150 && !T) host = null; else if (d < 28) { const w = Math.atan2(dx, dz) - host.h; host.h += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 3); } } actors.host = host; for (const k of law.update(dt, s, T)) J.fine(k);
     if (T && (routeAt -= dt) <= 0) { routeAt = 1.2; route = graph.route(s.x, s.z, T.x, T.z)?.pts ?? null; turn = route && nextTurn(route); } else if (!T) route = turn = null;
     const d = T ? Math.hypot(T.x - s.x, T.z - s.z) : 0, slow = Math.abs(s.speed) >= 1.4; marker.set(T, J.phase === 'toDrop' || J.phase === 'door', camera.position);
     tell = s.down > 0 ? { text: 'אאוץ׳' } : J.phase === 'cooking' ? { text: 'אורזים לך…', fill: J.hold } : T && d < 14 && J.phase !== 'door' ? { text: slow || d < 5.2 ? 'לעצור בתוך העיגול' : 'עוד קצת, לתוך העיגול' } : law.walk > .7 ? { text: 'לרדת מהמדרכה!', warn: true } : J.phase === 'idle' && J.time > 3 ? { text: 'מחכים להזמנה…' } : null;
@@ -140,7 +145,8 @@ async function boot() {
       if (api?.auto && mode === 'play' && !cine) { const T = J.target; if (!T) pilot.clear(); else if (!pilot.goal || pilot.goal[0] !== T.x || pilot.goal[1] !== T.z) pilot.to(s, T.x, T.z); auto = true; }
       if (auto) { if (pilot.drive(s, input, dt, { cruise: api?.auto ? 13 : 10.5, stop: !!api?.auto }) && !api?.auto) pilot.roam(s); if (input.reset) reset(); if (!pilot.path) { input.gas = input.steer = 0; input.brake = s.speed > .2 ? 1 : 0; } }
       else { input.gas = down.has('gas') ? 1 : 0; input.brake = down.has('brake') ? 1 : 0; input.slide = down.has('slide') ? 1 : 0; input.steer = (down.has('left') ? 1 : 0) - (down.has('right') ? 1 : 0); }
-      const on = !q.still || q.live; if (on) { traffic.update(Math.min(dt, .1), s, hidden, true); step(s, input, world, dt); } if (s.impact > .6) shake = Math.max(shake, Math.min(1, s.impact / 8));
+      const on = !q.still || q.live; if (on) { traffic.update(Math.min(dt, .1), s, hidden, true); step(s, input, world, dt); wake.update(s, dt); } if (s.impact > .6) shake = Math.max(shake, Math.min(1, s.impact / 8));
+      if (on && (mode === 'intro' || cine || J.time < 9)) graph.hurry(s, dt, traffic.time);
       if (mode === 'play' && !cine) game(Math.min(dt, .1)); events();
       if ((nearAt -= dt) < 0) { nearAt = .25; nearBy = { bar: loud.reduce((m, [x, z]) => Math.max(m, 1 - Math.hypot(x - s.x, z - s.z) / 26), 0), traffic: traffic.density(s.x, s.z), crowd: Math.min(1, traffic.P.filter(p => Math.hypot(p.x - s.x, p.z - s.z) < 14).length / 6) }; } audio.update(s, nearBy);
     }
@@ -153,7 +159,7 @@ async function boot() {
   api = window.__game = { s, rider, world, map, graph, traffic, session: J, places, law, pilot, film, audio, actors, renderer, camera, scene, post, props, city, mirror, U, input, frame, play, reset, capture, down, auto: false, setCine, setMode, live: v => { q.live = v; }, get mode() { return mode; }, backend: renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2', view: f => { free = f; first = true; }, cam: i => { camMode = i; first = true; }, settle() { while (city.update(camera.position.x, camera.position.z, 8)); }, stats: () => ({ calls: renderer.info.render.drawCalls, tris: renderer.info.render.triangles }) };
   // ?sparse: the game runs at full rate but only draws now and then, so it can be played through on a machine without a GPU
   if (arg.has('sparse')) { let last = performance.now(), drawn = 0; setInterval(() => { const now = performance.now(), dt = Math.min(.1, (now - last) / 1000), draw = api.draw || now - drawn > 15000; last = now; frame(dt, draw); if (draw) { api.draw = false; api.drawn = (api.drawn ?? 0) + 1; drawn = last = performance.now(); } }, 16); }
-  else if (!q.still) { let last = performance.now(); renderer.setAnimationLoop(now => { const dt = Math.min(.25, (now - last) / 1000); last = now; frame(dt); }); }
+  else if (!q.still) { const gov = createGovernor(), ratio = renderer.getPixelRatio(); let last = performance.now(); renderer.setAnimationLoop(now => { const ms = now - last, dt = Math.min(.25, ms / 1000); last = now; const k = arg.has('fixed') ? 0 : gov.tick(ms); if (k) { renderer.setPixelRatio(ratio * k); size(); } frame(dt); }); }
   return api;
 }
 window.__boot = true;

@@ -54,7 +54,9 @@ export function createGraph(map) {
   const reach = (n0, fwd) => { const q = [n0], ok = new Set(q); while (q.length) { const i = q.pop(); for (const e of nodes[i].e) { if (!e.drive) continue; const out = e.a === i ? e.b : e.a, can = !e.one || (fwd ? e.a === i : e.b === i); if (can && !ok.has(out)) { ok.add(out); q.push(out); } } } return ok; };
   let live = new Set(); for (let t = 0, tried = 0; t < nodes.length && tried < 6; t += 97) { if (!nodes[t].e.some(e => e.drive) || live.has(t)) continue; tried++; const a = reach(t, true), b = reach(t, false), c = new Set([...a].filter(i => b.has(i))); if (c.size > live.size) live = c; }
   for (const e of edges) e.live = e.drive && live.has(e.a) && live.has(e.b) && e.len > .5;
-  return { nodes, edges, project, at, route, crossings, clusters, stops, light, live, stop: (e, fwd) => e.stops?.[fwd ? 'f' : 'b'] };
+  /** the red light a rider is coming up to: its junction can be hurried along, for a film take or for the first metres of a shift */
+  const hurry = (s, dt, t) => { const fx = Math.sin(s.heading), fz = Math.cos(s.heading); for (const l of stops) { const dx = l.x - s.x, dz = l.z - s.z, f = dx * fx + dz * fz; if (f < -1 || f > 70 || Math.abs(dx * fz - dz * fx) > l.half + 2 || Math.cos(l.h - s.heading) < .7 || light(l.sig, l.g, t) !== 2) continue; clusters[l.sig].off += dt * 4; out.hurried++; return true; } return false; };
+  const out = { hurried: 0, hurry, nodes, edges, project, at, route, crossings, clusters, stops, light, live, stop: (e, fwd) => e.stops?.[fwd ? 'f' : 'b'] }; return out;
 }
 /** arc-length walk along a polyline */
 export function along(pts, s) { for (let i = 1; i < pts.length; i++) { const [a, b] = pts[i - 1], [c, d] = pts[i], l = Math.hypot(c - a, d - b); if (s <= l || i === pts.length - 1) { const t = l ? Math.min(1, s / l) : 0; return [a + (c - a) * t, b + (d - b) * t, Math.atan2(c - a, d - b)]; } s -= l; } return [...pts[0], 0]; }

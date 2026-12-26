@@ -30,3 +30,10 @@ test('threading past a moving car is a near miss', () => { const tr = createTraf
 test('a pilot rides a whole order through live traffic', () => {
   const rng = dice(42), tr = createTraffic({ map, graph, lanes, world, rng }), n = world.street(-18, -625), s = createScooter(...n.t, n.heading), J = createSession({ places, graph, rng }), P = createPilot({ graph, world, traffic: tr, rng }), i = { gas: 0, brake: 0, steer: 0, slide: 0 }; world.bodies = tr.bodies;
   for (let k = 0; k < 60 * 300 && !J.log.length; k++) { const T = J.target; if (T) { if (P.goal?.[0] !== T.x) P.to(s, T.x, T.z); P.drive(s, i, 1 / 60); } tr.update(1 / 60, s, () => true); step(s, i, world, 1 / 60); J.update(1 / 60, s); if (J.phase === 'offer') J.accept(); if (J.phase === 'door') J.tryCode(J.order.options.indexOf(J.order.right)); } world.bodies = null; assert.equal(J.log.length, 1); assert.ok(SHIFT.length > 0); });
+
+test('the resolution governor settles instead of see-sawing', async () => {
+  const { createGovernor } = await import('../src/game/governor.js');
+  const run = cost => { const g = createGovernor(), log = []; for (let t = 0; t < 180000;) { const ms = Math.max(16.7, cost * g.scale ** 2), r = g.tick(ms); if (r) log.push([t, r]); t += ms; } return { g, log }; };
+  const heavy = run(34); assert.ok(34 * heavy.g.scale ** 2 < 21.5, `scale ${heavy.g.scale}`); assert.ok(heavy.log.filter(([t]) => t > 90000).length <= 4, 'keeps changing');
+  assert.equal(run(10).g.scale, 1); assert.equal(run(400).g.scale, .5);
+});

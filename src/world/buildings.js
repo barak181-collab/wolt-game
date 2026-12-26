@@ -107,7 +107,7 @@ export function parse(map) {
 function emit(b, out, near, shops, meta) {
   const R = rng(b.id + 1), pick = a => a[R() * a.length | 0];
   const tall = b.fl >= 8, tint = tall ? pick([[.62, .63, .64], [.74, .73, .70], [.5, .5, .5]]) : pick(PLASTER), trim = R() < .3 ? tint.map(v => v * .78) : tint;
-  const hasShop = b.e.some(e => e.shop >= 0), H = b.h, g0 = b.base > 0 ? 0 : hasShop ? 3.95 : 3.2, nf = Math.max(0, b.fl - 1), fh = nf ? (H - b.base - g0 - .75) / nf : 0;
+  const hasShop = b.e.some(e => e.shop >= 0), H = b.h, g0 = b.base > 0 ? 0 : hasShop ? 3.95 : 3.2, up = H - b.base - g0 - .75, nf0 = Math.max(0, b.fl - 1), nf = nf0 && up / nf0 > 4.3 ? Math.round(up / 3.6) : nf0, fh = nf ? up / nf : 0, big = !tall && b.area > 1700;
   const bau = !tall && R() < .62, bk = tall ? pick(['glass', 'rail']) : bau ? pick(['solid', 'solid', 'slit']) : pick(['solid', 'rail', 'closed', 'closed']), dep = 1.05 + R() * .5, side = R() < .5, bandF = .42 + R() * .3;
   const maxL = Math.max(0, ...b.e.filter(e => e.kind === 2).map(e => Math.hypot(e.bx - e.ax, e.bz - e.az)));
   // roof slab, parapet lining
@@ -118,7 +118,7 @@ function emit(b, out, near, shops, meta) {
     const f = frame(e), F = new Facade(out, f, tint), L = f.L, y0 = b.base > 0 ? b.base : -.05;
     if (near) { F.lid([[0, 0], [L, 0]], .22, H, [...trim, 0]); const { P } = f; out.wall.quad([...P(L, ry, -.22), ...P(0, ry, -.22), ...P(0, H, -.22), ...P(L, H, -.22)], [-f.nx, 0, -f.nz], { uv: [0, ry, L, ry, L, H, 0, H], tint: [...tint, 0] }); }
     if (e.kind === 0 || L < 1.7 || b.fl < 1) { F.wall(0, y0, L, H); continue; }
-    const street = e.kind === 2, main = street && L > maxL * .55 && L > 6, n = Math.max(1, Math.round(L / (tall ? 3.0 : street ? 3.3 : 3.7))), bw = L / n;
+    const street = e.kind === 2, main = street && !big && L > maxL * .55 && L > 6, n = Math.max(1, Math.round(L / (tall ? 3.0 : street ? 3.3 : 3.7))), bw = L / n;
     // --- ground floor
     if (g0) {
       if (e.shop >= 0) shopfront(F, L, g0, y0, e, shops, near, R, out);
@@ -136,6 +136,9 @@ function emit(b, out, near, shops, meta) {
       const y = yb + k * fh, top = y + fh;
       for (let i = 0; i < n; i++) {
         const u = i * bw, m = u + bw / 2, seed = R() * 1000 | 0, on = R() < (tall ? .34 : .46), li = on ? .7 + R() * 1.3 : 0, sh = R() < .42 ? .15 + R() * .85 : 0;
+        // malls and office blocks: clad panels, ribbon windows between fins, whole bays left blind
+        if (big) { const bay = (i / 4 | 0) + (k >> 1) * 3, blind = ((bay * 37 + b.id) % 7) < 3; if (blind) F.wall(u, y, u + bw, top, 0, 0, tint.map(v => v * (.80 + ((i * 13 + k * 7) % 5) * .035))); else F.opening(u + .07, y + .85, u + bw - .07, y + Math.min(2.75, fh - .35), near, [seed, li, R() < .3 ? .3 + R() * .6 : 0, 0], .10, 0, [u, y, u + bw, top]);
+          if (near && street) { if (k === 0) F.box(out.wall, u - .06, yb, 0, u + .06, yb + nf * fh, .26, [...trim.map(v => v * .8), 0]); if (i === 0) F.box(out.wall, 0, y - .09, 0, L, y + .09, .16, [...trim, 0]); } continue; }
         if (i === stair) { if (k === 0) { const yt = yb + nf * fh; F.opening(m - .42, yb + .5, m + .42, yt - .4, near, [seed, .55, 0, 4], .14, 0, [u, yb, u + bw, yt, 0]); } continue; }
         if (inBand(i)) { const g = on ? .55 : .02; F.opening(m - Math.min(bw * .42, 1.25), y + .06, m + Math.min(bw * .42, 1.25), y + 2.3, near, [seed, li, sh, 0], .12, 0, [u, y, u + bw, top, g]);
           if (near && R() < .22) F.ac(u + .1, y + 1.75, 0, 0); continue; }

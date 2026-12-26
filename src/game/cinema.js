@@ -1,7 +1,7 @@
 // Film shots around the scooter. Every shot returns { eye, at, fov, roll } from the scooter state and its own clock.
 const L = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
 export const SHOTS = {
-  low: { len: 6, f: (o, t) => o.rel([.55, .55, -3.4 + t * .12], [0, 1.05, 4], 46) }, side: { len: 6, f: (o, t) => o.rel([L(3.6, 3.0, t / 6), .95, L(-.9, 1.1, ease(Math.min(1, t / 6)))], [0, .95, .25], 40) },
+  low: { len: 6, f: (o, t) => o.rel([.55, .55, -3.4 + t * .12], [0, 1.05, 4], 46) }, side: { len: 6, f: (o, t) => o.rel([L(4.1, 3.7, t / 6), .95, L(-.9, .9, ease(Math.min(1, t / 6)))], [0, .92, -.08], 40) },
   front: { len: 6, f: (o, t) => o.rel([-.9 + t * .12, 1.05, 5.0 - t * .15], [0, 1.0, 0], 36) }, pass: { len: 7, still: true, f: (o, t, m) => ({ eye: m.eye, at: [o.s.x, .95, o.s.z], fov: Math.max(16, Math.min(46, 330 / (5 + Math.hypot(m.eye[0] - o.s.x, m.eye[2] - o.s.z)))) }) },
   crane: { len: 7, f: (o, t) => { const k = ease(Math.min(1, t / 7)); return o.rel([.6, L(1.4, 11, k), L(-4.5, -11, k)], [0, L(1, .4, k), L(3, 7, k)], 50); } }, wheel: { len: 5, f: (o, t) => o.rel([.95, .34, -1.5 + t * .1], [.1, .55, 1.8], 52) },
   shoulder: { len: 6, f: o => o.rel([-.62, 1.72, -1.7], [.5, 1.18, 6], 44) }, orbit: { len: 8, f: (o, t) => { const a = 2.4 - t * .42; return o.rel([Math.sin(a) * 3.7, 1.25, Math.cos(a) * 3.7], [0, .95, 0], 40); } },

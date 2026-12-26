@@ -10,7 +10,7 @@ const ign = Fn(([p]) => fract(float(52.9829189).mul(fract(dot(p, vec2(.06711056,
 /** blurred planar reflection: rough water smears vertically, like real wet tarmac */
 const reflection = (mirror, n, rough, p) => Fn(() => {
   const uv = screenUV.flipX().toVar(), dist = max(cameraPosition.sub(p).length(), 1), j = ign(screenCoordinate.xy);
-  const nv = cameraViewMatrix.mul(vec4(n.x, 0, n.z, 0)).xy;
+  uv.y.addAssign(mx_noise_float(p.mul(vec3(2.6, 0, 2.6))).mul(.012).mul(rough.mul(5).min(1).add(.25))); uv.x.addAssign(mx_noise_float(p.mul(vec3(3.7, 1, 3.1))).mul(.005)); const nv = cameraViewMatrix.mul(vec4(n.x, 0, n.z, 0)).xy;
   uv.addAssign(vec2(nv.x.mul(-.10), nv.y.mul(.16)).mul(clamp(float(6).div(dist), .12, 1)));
   const spread = rough.mul(.34).add(.004), sum = vec3(0).toVar(), N = 11;
   Loop(N, ({ i }) => {
@@ -24,7 +24,7 @@ function wetMaterial(mirror, { albedo, nrm, rough, wet, puddle, reflGain = 1.3 }
   const P = positionWorld, up = vec3(0, 1, 0), v = normalize(cameraPosition.sub(P));
   const ripple = mx_noise_float(vec3(P.xz.mul(9), U.time.mul(.6))).mul(.006);
   const n = normalize(mix(nrm, up.add(vec3(ripple, 0, ripple)), puddle.mul(.97)));
-  const r = mix(mix(rough, float(.24), wet), float(.03), puddle);
+  const r = mix(mix(rough, float(.30), wet), float(.055), puddle);
   const dark = mix(float(1), float(.34), wet.mul(.8).add(puddle.mul(.2)));
   const c = albedo.mul(dark);
   const f = pow(float(1).sub(saturate(dot(up, v))), 4).mul(.95).add(.045);
@@ -44,7 +44,7 @@ export function buildGround(map, sets, mirror) {
     const a = set(sets.asphalt, P.xz.div(sets.asphalt.size), 1.1), b = set(sets.asphalt, vec2(P.x.mul(.36).add(P.z.mul(.21)), P.z.mul(.36).sub(P.x.mul(.21))).div(sets.asphalt.size), 1);
     const k = smoothstep(-.25, .25, mid), patch = smoothstep(.30, .33, mx_noise_float(vec3(floor(P.xz.div(vec2(3.1, 7.3))).mul(3.7), 5)));
     const alb = mix(a.c, b.c, k).mul(.34).mul(big.mul(.22).add(.95)).mul(mix(float(1), float(.72), patch));
-    const h = lum(a.c).sub(.27).mul(.8), puddle = smoothstep(.10, .26, big.mul(.75).add(low.mul(.35)).add(mid.mul(.16)).sub(h.mul(.5)));
+    const h = lum(a.c).sub(.27).mul(.8), puddle = smoothstep(.25, .40, big.mul(.75).add(low.mul(.35)).add(mid.mul(.16)).sub(h.mul(.5)));
     const wet = smoothstep(-.75, .1, low.add(mid.mul(.4)));
     const params = { nrm: normalize(mix(a.n, b.n, k)), rough: mix(a.a.y, b.a.y, k), wet: wet.mul(.45).add(.55), puddle, reflGain: 2.3 };
     mats.road = wetMaterial(mirror, { albedo: alb, ...params });
