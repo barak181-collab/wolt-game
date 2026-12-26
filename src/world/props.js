@@ -86,7 +86,7 @@ export async function buildProps(map, sets, leafTex, sceneInfo, kit) {
   const sp = [0, 1, 2].map(ficus), trees = rows(map.trees, 4, ([x, z, s, v]) => { const q = { x: x / 100, z: z / 100, v }; q.m = M(q.x, .13, q.z, (x * 7 + z) % 628 / 100, s * (.92 + (x & 15) / 100)); return q; });
   swarms.push(new Swarm(group, trees, [{ r: 38, cap: 90, parts: sp.map(s => [[s.wood, bark], [s.hi, leaf]]) }, { r: 120, cap: 260, parts: sp.map(s => [[s.wood, bark], [s.mid, leaf]]) }, { r: 380, cap: 900, parts: sp.map(s => [[s.lo, leaf]]) }]));
   // square iron tree grates + soil
-  const soil = lit({ color: '#1d1712', rough: .9, env: .2 }); swarms.push(new Swarm(group, trees.map(t => ({ ...t, m: M(t.x, .145, t.z, 0) })), [{ r: 90, cap: 400, layer: 1, parts: [[[merge([bx(1.15, .012, 1.15, 0, 0, 0)]), soil]]] }]));
+  const clod = mx_noise_float(positionWorld.xz.mul(26)).mul(.5).add(mx_noise_float(positionWorld.xz.mul(7)).mul(.5)), soil = lit({ color: mix(vec3(.030, .022, .015), vec3(.120, .088, .058), smoothstep(-.35, .45, clod)), rough: .92, env: .2 }); swarms.push(new Swarm(group, trees.map(t => ({ ...t, m: M(t.x, .145, t.z, 0) })), [{ r: 90, cap: 400, layer: 1, parts: [[[merge([bx(1.15, .012, 1.15, 0, 0, 0)]), soil]]] }]));
   // street lamps
   const steel = lit({ color: '#23262a', rough: .42, metal: .3, spec: true, env: .7 }), ledM = new THREE.MeshBasicNodeMaterial(); ledM.colorNode = vec3(1, .76, .50).mul(26); ledM.fog = true;
   const arm = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 7.2, 0], [.05, 7.75, 0], [.45, 8.0, 0], [1.5, 8.05, 0]].map(p => new THREE.Vector3(...p))), 18, .042, 8);

@@ -24,4 +24,8 @@ Textures and interior panoramas: [Poly Haven](https://polyhaven.com), CC0.
 | [anniversary_lounge](https://polyhaven.com/a/anniversary_lounge) | window interiors | Greg Zaal |
 | [cowboy_town_saloon](https://polyhaven.com/a/cowboy_town_saloon) | window interiors | Dimitrios Savva, Jarod Guest |
 
+People: base body, morph targets, skeleton, skins, clothes, shoes and hair of the [MakeHuman](http://www.makehumancommunity.org) project, released as CC0 1.0 by
+Data Collection AB, Joel Palmius and Jonas Hauquier, plus CC0 community assets by Margaret Toigo (tiered dress, curled bob) and RehmanPolanski (bun hair).
+Taken from the npm package `ara3d-data` 1.4.0 (CC0 1.0). Its motion-capture clips are not CC0 and are not used; the walk is original.
+
 Fonts (SIL OFL 1.1): Rubik, Heebo, Secular One, Suez One, Karantina, via Fontsource.

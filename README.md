@@ -35,6 +35,7 @@ URL switches: `?q=low|medium|high`, `?gl` forces WebGL2. For tools: `?still` (dr
 
 - **Map**: streets, names, building footprints, crossings, signals and street furniture are OpenStreetMap data (© OpenStreetMap contributors, ODbL 1.0), read from the Overture Maps public bucket. Non-OSM buildings in that bucket are dropped. OSM has floor counts for about a quarter of the buildings; the rest are estimated from footprint area. Shops, signs, facades, trees along kerbs, lamps and parked cars are generated, not surveyed.
 - **Textures and interiors**: CC0, listed in `CREDITS.md`.
+- **People**: CC0 anatomical bodies, clothes and hair from the MakeHuman project, morphed into ten characters, with an original walk. Makers' marks on the scanned shoes and shirts are painted out.
 - **Models, signs, brand, restaurants**: original and fictional, made by the scripts in `tools/`.
 - **Fonts**: Rubik, Heebo, Secular One, Suez One, Karantina (SIL OFL, not CC0).
 
@@ -45,10 +46,13 @@ pip install pyarrow shapely numpy pillow
 mkdir raw && python3 tools/fetch_map.py raw && python3 tools/build_map.py raw
 npm run models                                   # scooter, rider, cars
 node tools/build_interiors.mjs <dir of .hdr/.exr>
+npm pack ara3d-data@1.4.0 && tar xzf ara3d-data-1.4.0.tgz && python3 tools/build_people.py package/assets
 npm run dev & npm run shots -- ride facade --gl  # browser screenshots into shots/
 node tools/playthrough.mjs 290 1                  # rides real deliveries in a browser and logs them
-node tools/closeup.mjs rider-back                 # vehicles and people up close
+node tools/closeup.mjs rider-back                 # the rider and vehicles up close
 ```
+
+With the dev server running, `/tools/people.html` is a daylight studio for the pedestrians: call `draw({ people: [{ who: 0, gait: 1, stride: .3 }], eye: [0, 1.5, 3], at: [0, 1, 0] })` in the console.
 
 ## How the night works
 

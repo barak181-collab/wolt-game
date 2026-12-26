@@ -62,13 +62,13 @@ export const lampSpecular = Fn(([p, n, rough]) => {
 });
 
 /** Standard material plugged into the baked lighting. */
-export function lit({ color, normal = null, rough = .8, metal = 0, glow = null, spec = false, env = 1, ...rest }) {
+export function lit({ color, normal = null, rough = .8, metal = 0, glow = null, spec = false, shine = float(1), env = 1, ...rest }) {
   const m = new THREE.MeshStandardNodeMaterial(rest);
   const c = color.isNode ? color : vec3(...new THREE.Color(color).toArray());
   const r = rough.isNode ? rough : float(rough), mt = metal.isNode ? metal : float(metal);
   m.colorNode = c; m.roughnessNode = r; m.metalnessNode = mt; if (normal) m.normalNode = normal;
   let e = c.rgb.mul(irradiance(positionWorld, normalWorld)).mul(mt.oneMinus().mul(.92).add(.08));
-  if (spec) e = e.add(lampSpecular(positionWorld, normalWorld, r).mul(mix(vec3(1), c.rgb.mul(20), mt)));
+  if (spec) e = e.add(lampSpecular(positionWorld, normalWorld, r).mul(mix(vec3(1), c.rgb.mul(20), mt)).mul(shine));
   if (glow) e = e.add(glow);
   m.emissiveNode = e; m.envMapIntensity = env;
   return m;

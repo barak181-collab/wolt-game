@@ -1,4 +1,4 @@
-// Vehicle and people materials. Panels, lamps, glass and cabins are resolved per pixel in model space, so they stay sharp at any distance.
+// Vehicle materials. Panels, lamps, glass and cabins are resolved per pixel in model space, so they stay sharp at any distance.
 // Per-instance inputs: icol = paint (plate number in the low bits of blue), mot = (wheel angle or gait phase, flags, brake, heading).
 import * as THREE from 'three/webgpu';
 import { abs, attribute, cameraPosition, clamp, cos, dot, float, floor, fract, length, max, min, mix, mx_noise_float, normalGeometry, normalize, positionGeometry, positionLocal, positionWorld, saturate, select, sin, step, texture, varying, vec2, vec3 } from 'three/tsl';
@@ -72,18 +72,5 @@ export function vehicleKit() {
     const m = lit({ color: c, rough: mix(film.mul(.08).add(.26).sub(beads.mul(.12)), float(.04), max(gl, max(hd, tl))), metal: .05, spec: true, env: 1.2, glow: inC.mul(gl).mul(mix(float(.62), float(.10), cabF)).add(ledC.mul(5)).add(vec3(1, .95, .86).mul(hd.mul(step(length(vec2(X.sub(.92), P.y.sub(.78))), .055)).mul(24).add(hd.mul(.8)))).add(vec3(1, .02, .01).mul(tl).mul(brake.mul(5).add(1.1))) });
     const w = { z: [3.35, -2.55], r: .48, W: 1.275 }; return { body: m, under, ...wheelMats(w), mirror: blk, plate: plate(.52, .62) };
   })();
-
-  // ---------------------------------------------------------------- people
-  const look = floor(mot.z.add(.5)), h = k => fract(sin(look.mul(12.9898).add(k * 78.233)).mul(43758.5453)), ph = M.x, amp = M.y, sd = select(P.x.lessThan(0), float(-1), float(1)), size = M.z.mul(0).add(1);
-  const walk = (() => { const rot = (y, z, py, pz, a) => { const c = cos(a), s = sin(a), v = y.sub(py), w = z.sub(pz); return [v.mul(c).add(w.mul(s)).add(py), w.mul(c).sub(v.mul(s)).add(pz)]; };
-    const leg = smoothstep(.98, .80, P.y).mul(step(abs(P.x), .215)), arm = smoothstep(.165, .235, abs(P.x)).mul(smoothstep(1.44, 1.34, P.y)).mul(step(.70, P.y)), sw = sin(ph.add(sd.mul(1.5708))), kn = saturate(cos(ph.add(sd.mul(1.5708)))).mul(.95).add(.10).mul(amp);
-    let [y1, z1] = rot(P.y, P.z, .50, .012, kn.negate().mul(leg).mul(smoothstep(.56, .44, P.y))); [y1, z1] = rot(y1, z1, .92, 0, sw.mul(.40).mul(amp).mul(leg)); let [y2, z2] = rot(P.y, P.z, 1.13, -.018, amp.mul(.55).add(.12).mul(arm).mul(smoothstep(1.18, 1.05, P.y))); [y2, z2] = rot(y2, z2, 1.385, -.01, sw.negate().mul(.42).mul(amp).mul(arm));
-    const phone = step(amp, .15).mul(step(.45, fract(M.z.mul(.371)))).mul(step(0, P.x)), [y3, z3] = rot(P.y, P.z, 1.12, -.018, phone.mul(1.95).mul(arm).mul(smoothstep(1.16, 1.07, P.y)));
-    const y = mix(mix(P.y, y1, step(.001, leg)), mix(y2, y3, phone), step(.001, arm)), z = mix(mix(P.z, z1, step(.001, leg)), mix(z2, z3, phone), step(.001, arm)); return nudge(vec3(0, y.sub(P.y).add(abs(cos(ph)).mul(.022).mul(amp)), z.sub(P.z)).mul(size)); })();
-  const weave = mx_noise_float(P.mul(16)).mul(.18).add(.92), pickC = (list, r) => list.reduceRight((a, c, i) => a === null ? vec3(...new THREE.Color(c).toArray()) : select(r.lessThan((i + 1) / list.length), vec3(...new THREE.Color(c).toArray()), a), null);
-  const cloth = (list, k) => { const m = lit({ color: pickC(list, h(k)).mul(weave), rough: .84, env: .3 }); m.positionNode = walk; return m; };
-  const eyes = smoothstep(.0125, .0095, length(vec2(abs(P.x).sub(.030), P.y.sub(1.671).mul(1.7)))).mul(step(.06, P.z)), brow = line(P.y.sub(1.692).add(abs(P.x).sub(.03).mul(.2)), .006).mul(step(abs(abs(P.x).sub(.032)), .020)).mul(step(.05, P.z)), lips = smoothstep(.012, .006, abs(P.y.sub(1.604)).mul(1.6).add(abs(P.x).mul(.28))).mul(step(.07, P.z));
-  const skin = lit({ color: mix(mix(mix(pickC(['#e0ac8a', '#c98f6b', '#a86f4c', '#7d4e33', '#d9a47e'], h(1)), vec3(.35, .10, .08), lips.mul(.6)), vec3(.03, .02, .015), brow.mul(.8)), vec3(.02), eyes), rough: .52, spec: true, env: .5 }); skin.positionNode = walk;
-  const people = { top: cloth(['#1d2a3a', '#5d2226', '#c9c3b4', '#2b2d2f', '#7a6a3a', '#3e5a4a', '#8d8f94', '#b0522d'], 2), bottom: cloth(['#1c2433', '#15161a', '#3a4658', '#6b6250', '#22272b'], 3), hair: cloth(['#14100d', '#2a1a10', '#4a2f1a', '#8a6a3c', '#6d6d6e'], 4), shoe: cloth(['#d8d6cf', '#141416', '#4a3324'], 5), bag: cloth(['#3a2417', '#111214', '#57323a'], 6), skin };
-  return { car, bus: B, people };
+  return { car, bus: B };
 }

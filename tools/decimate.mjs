@@ -1,0 +1,9 @@
+// Levels of detail for tools/build_people.py. node decimate.mjs <dir> <triangles> ...   reads p n u k i, writes o0 o1 ...
+import { readFileSync, writeFileSync } from 'node:fs'; import { MeshoptSimplifier as S } from 'meshoptimizer'; await S.ready;
+const [dir, ...want] = process.argv.slice(2), rd = (f, T) => { const b = readFileSync(`${dir}/${f}`); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const p = rd('p', Float32Array), n = rd('n', Float32Array), u = rd('u', Float32Array), k = rd('k', Uint8Array), I = rd('i', Uint32Array), N = p.length / 3, a = new Float32Array(N * 5); for (let i = 0; i < N; i++) { a.set(n.subarray(i * 3, i * 3 + 3), i * 5); a.set(u.subarray(i * 2, i * 2 + 2), i * 5 + 3); }
+// the face keeps more of its triangles than the trousers: simplify the parts separately
+const groups = [[0], [1, 2, 5], [3], [4, 6, 7, 8]], split = groups.map(g => { const o = []; for (let t = 0; t < I.length; t += 3) if (g.includes(k[I[t]])) o.push(I[t], I[t + 1], I[t + 2]); return new Uint32Array(o); });
+want.forEach((w, q) => { if (!q) return writeFileSync(`${dir}/o0`, new Uint8Array(I.buffer)); const total = I.length / 3, keep = Math.min(1, w / total), share = [[1, 1, 1, 1], [1.25, .95, .85, 1], [1.3, 1, .8, .5]][q], out = [];
+  split.forEach((ix, g) => { const goal = Math.floor(Math.min(1, keep * share[g]) * ix.length / 3) * 3; if (goal >= ix.length || ix.length < 60) { out.push(...(q === 2 && g === 3 && ix.length < 60 ? [] : ix)); return; } let [r] = S.simplifyWithAttributes(ix, p, 3, a, 5, [.4, .4, .4, .6, .6], null, goal, q === 2 ? .2 : .04, []); if (r.length > goal * 1.35 && q) [r] = S.simplifySloppy ? S.simplifySloppy(r, p, 3, null, goal, .2) : [r]; for (const v of r) out.push(v); });
+  writeFileSync(`${dir}/o${q}`, new Uint8Array(new Uint32Array(out).buffer)); });

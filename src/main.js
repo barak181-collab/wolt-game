@@ -51,7 +51,7 @@ async function boot() {
   scene.fogNode = fog(vec3(.040, .036, .046), densityFogFactor(float(.0052)));
   const signs = await buildSigns(shops), leaf = leafTexture(), mirror = new WetMirror(q.mirror), dome = sky(); scene.add(dome);
   progress(.5, 'בונים את דיזנגוף…');
-  const ground = buildGround(map, sets, mirror), city = await buildBuildings(map, shops, sets, signs, leaf), kit = vehicleKit(), props = await buildProps(map, sets, leaf, city, kit), rider = await buildRider(), world = createWorld(map), actors = await buildActors(kit, graph, world), traffic = createTraffic({ map, graph, lanes, world }); world.bodies = traffic.bodies;
+  const ground = buildGround(map, sets, mirror), city = await buildBuildings(map, shops, sets, signs, leaf), kit = vehicleKit(), props = await buildProps(map, sets, leaf, city, kit), rider = await buildRider(), world = createWorld(map), actors = await buildActors(kit, graph, world, { half: Q[arg.get('q')] === Q.low, msaa: (Q[arg.get('q')] ?? Q.medium).msaa > 0 }), traffic = createTraffic({ map, graph, lanes, world }); world.bodies = traffic.bodies;
   scene.add(ground.group, city.group, props.group, actors.group, rider.root);
 
   const spawn = { x: -18, z: -625, heading: 0 }, near = world.street(spawn.x, spawn.z), at0 = [near?.t[0] ?? spawn.x, near?.t[1] ?? spawn.z, near?.heading ?? 0];
@@ -92,7 +92,8 @@ async function boot() {
   // ---------------------------------------------------------------- frame
   const CAMS = [[4.1, 1.9, 1.15, 0], [7.0, 3.0, 1.4, 0], [2.5, 1.4, 1.15, .5]], cp = new THREE.Vector3(), ct = new THREE.Vector3(), dir = new THREE.Vector3(); let yaw = s.heading, first = true, host = null, legF = 0, legWas = 0, free = null, t = 0, shake = 0, fov = 58, blend = 0, blendFrom = null, reach = 4;
   // the title sits on the right, so the start screen frames its subject left of centre
-  const offset = k => { if (k > .001) camera.setViewOffset(1000, 1000, k * 1000, 0, 1000, 1000); else if (camera.view?.enabled) camera.clearViewOffset(); };
+  // setViewOffset overwrites camera.aspect with the shape of the full size it is given
+  const offset = k => { if (k > .001) { const w = 1000 * camera.aspect; camera.setViewOffset(w, 1000, k * w, 0, w, 1000); } else if (camera.view?.enabled) camera.clearViewOffset(); };
   function place(dt) {
     const tip = Math.min(1, Math.abs(s.lean) / 1.3) ** 4; rider.root.position.set(s.x, s.y + tip * .2, s.z); rider.root.rotation.set(0, s.heading, 0); const st = Math.abs(s.speed) < 1.3 && s.down <= 0 ? 1 : 0; legF += (st - legF) * (first || q.still ? 1 : 1 - Math.exp(-(st ? 7 : 10) * dt)); if (Math.abs(legF - legWas) > .002) rider.setLeg(legWas = legF); rider.body.rotation.set(s.pitch, 0, s.lean - legF * .04, 'YXZ'); rider.spin.value = s.wheel % 6.28318; rider.brake.value = input.brake || input.slide ? 1 : 0;
     const fx = Math.sin(s.heading), fz = Math.cos(s.heading); U.headPos.value.set(s.x + fx * .72, s.y + .85, s.z + fz * .72); U.headDir.value.set(fx, -.075, fz).normalize(); shake = Math.max(0, shake - dt * 2.6);
@@ -133,7 +134,7 @@ async function boot() {
     J.update(dt, s); const T = J.target;
     // somebody waits at the door: the kitchen's runner with the bag, or the customer
     if (T?.door) { const [x, z, nx, nz] = T.door; if (host?.of !== T.door) { host = { of: T.door, x: x + nx * 1.15, z: z + nz * 1.15, look: Math.floor(Math.abs(x * 7 + z * 3)) % 40, size: .97 + (Math.abs(x) % 1) * .07, phase: 0, gait: 0 }; host.h = Math.atan2(nx, nz); } }
-    if (host) { const dx = s.x - host.x, dz = s.z - host.z, d = Math.hypot(dx, dz); if (d > 150 && !T) host = null; else if (d < 28) { const w = Math.atan2(dx, dz) - host.h; host.h += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 3); } } actors.host = host; for (const k of law.update(dt, s, T)) J.fine(k);
+    if (host) { const dx = s.x - host.x, dz = s.z - host.z, d = Math.hypot(dx, dz); if (d > 150 && !T) host = null; else if (d < 28) { const w = Math.atan2(dx, dz) - host.h; host.h += Math.atan2(Math.sin(w), Math.cos(w)) * Math.min(1, dt * 3); } } actors.host = host; actors.rider = s; for (const k of law.update(dt, s, T)) J.fine(k);
     if (T && (routeAt -= dt) <= 0) { routeAt = 1.2; route = graph.route(s.x, s.z, T.x, T.z)?.pts ?? null; turn = route && nextTurn(route); } else if (!T) route = turn = null;
     const d = T ? Math.hypot(T.x - s.x, T.z - s.z) : 0, slow = Math.abs(s.speed) >= 1.4; marker.set(T, J.phase === 'toDrop' || J.phase === 'door', camera.position);
     tell = s.down > 0 ? { text: 'אאוץ׳' } : J.phase === 'cooking' ? { text: 'אורזים לך…', fill: J.hold } : T && d < 14 && J.phase !== 'door' ? { text: slow || d < 5.2 ? 'לעצור בתוך העיגול' : 'עוד קצת, לתוך העיגול' } : law.walk > .7 ? { text: 'לרדת מהמדרכה!', warn: true } : J.phase === 'idle' && J.time > 3 ? { text: 'מחכים להזמנה…' } : null;
