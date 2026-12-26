@@ -79,7 +79,7 @@ export class WetMirror {
   constructor(scale = .5) {
     this.scale = scale; this.enabled = true;
     this.rt = new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 0 });
-    this.tex = texture(this.rt.texture); this.cam = null; this._v = new THREE.Vector2(); this._t = new THREE.Vector3();
+    this.tex = texture(this.rt.texture); this.cam = null; this._v = new THREE.Vector2();
   }
   render(renderer, scene, camera) {
     if (!this.enabled) return;
@@ -87,9 +87,10 @@ export class WetMirror {
     const w = Math.max(4, this._v.x * this.scale | 0), h = Math.max(4, this._v.y * this.scale | 0);
     if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
     const c = this.cam ??= camera.clone(); c.layers.set(0);                         // layer 1 = ground + near-only clutter
-    camera.updateMatrixWorld(); camera.getWorldDirection(this._t);
-    c.position.copy(camera.position); c.position.y *= -1; c.up.set(0, 1, 0);
-    this._t.y *= -1; c.lookAt(this._t.add(c.position)); c.near = camera.near; c.far = 320; c.fov = camera.fov; c.aspect = camera.aspect; c.updateProjectionMatrix();
+    // exact reflection of the view, roll included; the right axis is negated to stay right-handed, which `screenUV.flipX()` undoes when sampling
+    camera.updateMatrixWorld(); const m = camera.matrixWorld.elements, e = c.matrixWorld.elements; for (let i = 0; i < 16; i++) e[i] = m[i] * (i % 4 === 1 ? -1 : 1) * (i < 3 ? -1 : 1);
+    c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false; c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.near = camera.near; c.far = 320; c.fov = camera.fov; c.aspect = camera.aspect;
+    if (camera.view?.enabled) { const v = camera.view; c.setViewOffset(v.fullWidth, v.fullHeight, -v.offsetX, v.offsetY, v.width, v.height); } else c.clearViewOffset(); c.updateProjectionMatrix();
     renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(null);
   }
 }

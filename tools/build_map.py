@@ -154,7 +154,7 @@ def triangulate(g):
                         cs = list(shapely.geometry.polygon.orient(t, 1.0).exterior.coords)[:3]
                         out[f"{i},{j}"] += [cm(v) for c_ in cs for v in c_]
     return out
-ground = {n: triangulate(g) for n, g in dict(road=road, walk=walk, yard=yard, grass=grass, cycle=cyc, sea=sea, sand=sand).items()}
+ground = {n: triangulate(g) for n, g in dict(road=road, walk=walk, yard=yard, grass=grass, cycle=cyc, sea=sea, sand=sand, surf=sea.intersection(sand.buffer(3.2)), swash=sea.intersection(sand.buffer(9)).difference(sand.buffer(3.2))).items()}
 
 # ---------------------------------------------------------------- curb walk
 tick('curb walk')
@@ -258,6 +258,16 @@ for m in medians:
         while s < rr.length:
             q = rr.interpolate(s); s += 24
             if inner.contains(q) and not occupied(q, .8): lamps.append((q.x, q.y, 0, 0, 0)); occupy(q.x, q.y, .4)
+# the promenade: a row of tall lamps on the land side of the beach, throwing light over the sand
+beach = []
+wetland = sand.union(sea).buffer(.1); shapely.prepare(wetland); landu = road.union(bunion); shapely.prepare(landu)
+for rr in lines(sand.buffer(4).simplify(.5).boundary):
+    s = 6
+    while s < rr.length:
+        q = rr.interpolate(s); s += 1
+        if not inner.contains(q) or wetland.contains(q) or landu.contains(q) or bdist(q) < 1.2 or occupied(q, 17): continue
+        w = shapely.ops.nearest_points(q, sand)[1]; d = math.hypot(w.x - q.x, w.y - q.y) or 1; n = ((w.x - q.x) / d, (w.y - q.y) / d)
+        lamps.append((q.x, q.y, n[0], n[1], 1)); beach.append((q.x + n[0] * 9, q.y + n[1] * 9)); occupy(q.x, q.y, .4); s += 23
 for f in load("land"):
     if f["properties"]["class"] == "tree" and f["geometry"]["type"] == "Point":
         q = pgeom(f["geometry"])
@@ -401,6 +411,7 @@ def splat(x, z, col, power, rad, fwd=None):
     I = I * (d < reach[ang])
     light[j0:j1, i0:i1] += I[..., None] * col
 for x, z, nx, nz, w in lamps: splat(x + nx * 1.6, z + nz * 1.6, COL[w], 1.0, 24)
+for x, z in beach: splat(x, z, COL[1], .55, 46)
 for x, z, nx, nz, w, k, lit in shops:
     if lit:
         c = np.array([int(names[k]["color"][i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 1.6

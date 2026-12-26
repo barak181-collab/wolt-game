@@ -65,12 +65,15 @@ export function buildGround(map, sets, mirror) {
     mats.grass = lit({ color: g.c.mul(mid.mul(.35).add(.85)), rough: .85, env: .3 });
   }
   {
-    // the sea at night: black water that only shows what it reflects, long swell, a pale line of foam near the sand is left to the lamps
+    // the sea at night: black water that mostly shows what it reflects, long swell, broken foam in the last metres
     const w = P.xz.mul(vec2(.16, .05)), sw = mx_noise_float(vec3(w, U.time.mul(.35))), ch = mx_noise_float(vec3(P.xz.mul(vec2(1.1, .55)), U.time.mul(.8))), n = normalize(vec3(sw.mul(.10).add(ch.mul(.07)), 1, ch.mul(.05)));
     mats.sea = wetMaterial(mirror, { albedo: vec3(.012, .020, .026), nrm: n, rough: float(.16), wet: float(1), puddle: float(0), reflGain: 1.6 });
+    const q = P.xz.add(vec2(sw, ch).mul(1.4)), cell = mx_noise_float(vec3(q.mul(vec2(.9, .45)), U.time.mul(.16))), lace = float(1).sub(mx_noise_float(vec3(q.mul(2.1), U.time.mul(.22))).abs().mul(3.2)).max(0), pulse = sin(U.time.mul(.55).add(big.mul(5))).mul(.5).add(.5);
+    const foam = k => { const f = saturate(smoothstep(float(.42).sub(k), float(.75).sub(k), cell.add(lace.mul(.45)).add(pulse.mul(.22)))).mul(.9), m = wetMaterial(mirror, { albedo: mix(vec3(.02, .032, .040), vec3(2.1, 2.15, 2.1), f), nrm: n, rough: float(.2).add(f.mul(.5)), wet: float(1), puddle: float(0), reflGain: float(1.6).mul(f.oneMinus()) }); m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2; return m; };
+    mats.surf = foam(.34); mats.swash = foam(-.02);
     const a = set(sets.sand ?? sets.concrete, P.xz.div((sets.sand ?? sets.concrete).size), 1.2); mats.sand = lit({ color: a.c.mul(big.mul(.2).add(.62)), normal: null, rough: .9, env: .25 });
   }
-  const Yof = { road: 0, walk: .14, yard: .13, grass: .17, cycle: .14, sea: -.02, sand: .06 };
+  const Yof = { road: 0, walk: .14, yard: .13, grass: .17, cycle: .14, sea: -.02, surf: 0, swash: 0, sand: .06 };
   const tiles = new Map();
   const add = (key, geo, mat, name) => { const m = new THREE.Mesh(geo, mat); m.layers.set(1); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = name; let t = tiles.get(key); if (!t) { tiles.set(key, t = new THREE.Group()); const [i, j] = key.split(',').map(Number); t.userData.c = [(i + .5) * map.tile, (j + .5) * map.tile]; group.add(t); } t.add(m); };
   for (const [kind, by] of Object.entries(map.ground)) for (const [key, t] of Object.entries(by)) {
