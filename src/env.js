@@ -46,7 +46,7 @@ export const irradiance = Fn(([p, n]) => {
   const up = lum(L).mul(clamp(float(LAMP_Y).sub(p.y).mul(.16), -.8, .9));
   const dir = normalize(vec3(gx.mul(1.4), up.add(.0001), gz.mul(1.4)));
   const wrap = saturate(dot(n, dir).mul(.62).add(.42));
-  return knee(L.mul(heightProfile(p.y)).mul(wrap).mul(U.gain), .32).mul(1.12).add(headlight(p, n)).add(U.ambient.mul(n.y.mul(.35).add(.65)));
+  return knee(L.mul(heightProfile(p.y)).mul(wrap).mul(U.gain), .72).mul(1.28).add(headlight(p, n)).add(U.ambient.mul(n.y.mul(.35).add(.65)));
 });
 
 /** GGX highlights of the nearest street lamps (the light map only carries diffuse) */

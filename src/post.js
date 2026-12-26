@@ -26,7 +26,7 @@ export function buildPost(renderer, scene, camera, q) {
   const haze = rtt(march(), null, null, { resolutionScale: .5, type: THREE.HalfFloatType });
   const px = vec2(1).div(vec2(960, 540)); let hz = vec3(0); for (const [x, y, w] of [[0, 0, .28], [1.3, .4, .18], [-1.3, -.4, .18], [.4, -1.5, .18], [-.4, 1.5, .18]]) hz = hz.add(haze.sample(screenUV.add(px.mul(vec2(x, y)))).rgb.mul(w));
   c = c.add(hz);
-  const bl = bloom(vec4(c, 1), .50, .78, 1.05); c = c.add(bl.rgb);
+  const bl = bloom(vec4(c, 1), .54, .66, 1.6); c = c.add(bl.rgb);
   const o = renderOutput(vec4(c.mul(exposure), 1), THREE.ACESFilmicToneMapping, THREE.SRGBColorSpace);
   const vg = smoothstep(1.15, .35, screenUV.sub(.5).mul(vec2(1.05, 1)).length().mul(1.25)), gr = fract(sin(dot(screenCoordinate.xy.add(seed.mul(17)), vec2(12.9898, 78.233))).mul(43758.5453)).sub(.5).mul(.022);
   pipe.outputColorTransform = false; pipe.outputNode = vec4(o.rgb.mul(vg.mul(.5).add(.5)).add(gr), 1);
