@@ -48,6 +48,7 @@ npm run models                                   # scooter, rider, cars
 node tools/build_interiors.mjs <dir of .hdr/.exr>
 npm pack ara3d-data@1.4.0 && tar xzf ara3d-data-1.4.0.tgz && python3 tools/build_people.py package/assets
 npm run dev & npm run shots -- ride facade --gl  # browser screenshots into shots/
+node tools/layout_check.mjs                       # HUD overlaps on 22 screen sizes
 node tools/playthrough.mjs 290 1                  # rides real deliveries in a browser and logs them
 node tools/closeup.mjs rider-back                 # the rider and vehicles up close
 ```
