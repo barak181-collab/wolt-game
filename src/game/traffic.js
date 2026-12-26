@@ -14,7 +14,9 @@ export function createLanes(graph) {
   const dirAt = (l, end) => { const [a, b] = end ? [l.pts.at(-2), l.pts.at(-1)] : [l.pts[0], l.pts[1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
   const link = (a, b) => { const k = a.k * 1e6 + b.k; let c = links.get(k); if (c) return c; const p = a.pts.at(-1), q = b.pts[0], u = dirAt(a, true), v = dirAt(b, false), d = Math.hypot(q[0] - p[0], q[1] - p[1]) * .45, P = [p, [p[0] + u[0] * d, p[1] + u[1] * d], [q[0] - v[0] * d, q[1] - v[1] * d], q], pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8, m = 1 - t; pts.push([0, 1].map(j => m ** 3 * P[0][j] + 3 * m * m * t * P[1][j] + 3 * m * t * t * P[2][j] + t ** 3 * P[3][j])); } c = line(pts); Object.assign(c, { link: true, node: a.to, src: a, dst: b, turn: Math.abs(wrap(Math.atan2(v[0], v[1]) - Math.atan2(u[0], u[1]))) }); links.set(k, c); return c; };
   const exits = l => { const o = nodes[l.to].e.filter(e => e.live && (e !== l.e) && (e.a === l.to || !e.one)).map(e => lane(e, e.a === l.to)); return o.length || l.e.one ? o : [lane(l.e, !l.fwd)]; };   // a dead end is a U-turn
-  return { lane, link, exits, dirAt };
+  /** forget the cars of an earlier traffic simulation on the same streets */
+  const clear = () => { for (const l of [...memo.values(), ...links.values()]) l.on.length = 0; for (const n of nodes) n.active = null; };
+  return { lane, link, exits, dirAt, clear };
 }
 const clash = (a, b) => { if (a.src === b.src) return false; if (a.dst === b.dst) return true; (a.vs ??= new Map()); let r = a.vs.get(b); if (r === undefined) { r = a.pts.some(p => b.pts.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 2.1)); a.vs.set(b, r); } return r; };
 
@@ -28,6 +30,7 @@ export function towBlocking(map, graph, lanes) {
 }
 
 export function createTraffic({ map, graph, lanes, world, rng = Math.random, cars = 34, buses = 3, people = 46 }) {
+  lanes.clear();
   const V = [], P = [], events = [], pick = a => a[Math.floor(rng() * a.length)]; let id = 0, clock = 0;
   const live = graph.edges.filter(e => e.live), main = new Set(live.filter(e => e.cls === 'secondary' || e.cls === 'tertiary')), cell = new Map(), CL = 60;
   for (const e of live) { const [x, z] = graph.at(e, e.len / 2), k = `${Math.floor(x / CL)},${Math.floor(z / CL)}`; (cell.get(k) ?? cell.set(k, []).get(k)).push(e); }

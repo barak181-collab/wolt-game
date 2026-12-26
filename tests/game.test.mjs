@@ -43,3 +43,10 @@ test('traffic survives everywhere on the map, dead ends included', async () => {
   const g = graph, lanes = createLanes(g); let seed = 5; const rng = () => (seed = seed * 16807 % 2147483647) / 2147483647, spots = g.edges.filter(e => e.live).filter((_, i) => i % 97 === 0);
   for (const e of spots) { const [x, z] = g.at(e, e.len / 2), tr = createTraffic({ map, graph: g, lanes, world, rng }), me = { x, z, speed: 0, heading: 0, dir: 0 }; for (let i = 0; i < 1200; i++) tr.update(1 / 30, me, () => true, false); assert.ok(tr.V.every(v => Number.isFinite(v.x + v.z))); }
 });
+
+test('the route goes round the block rather than against a one-way street', () => {
+  const rng = dice(9); let wrong = 0, all = 0;
+  for (let k = 0; k < 150; k++) { const a = places.food[Math.floor(rng() * places.food.length)], near = places.homes.filter(h => { const d = Math.hypot(h.x - a.x, h.z - a.z); return d > 260 && d < 780; }); if (!near.length) continue; const b = near[Math.floor(rng() * near.length)], r = graph.route(a.x, a.z, b.x, b.z); if (!r) continue;
+    for (let i = 1; i < r.pts.length; i++) { const [p, q] = [r.pts[i - 1], r.pts[i]], L = Math.hypot(q[0] - p[0], q[1] - p[1]), e = graph.project((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); all += L; if (e.e.one && e.d < .1 && Math.cos(Math.atan2(q[0] - p[0], q[1] - p[1]) - e.h) < -.7) wrong += L; } }
+  assert.ok(all > 5e4 && wrong / all < .02, `${(100 * wrong / all).toFixed(1)}% against traffic`);
+});

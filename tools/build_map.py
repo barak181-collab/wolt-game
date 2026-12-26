@@ -76,7 +76,9 @@ for f in raw:
     else:
         add_building(g, p)
 btree = STRtree([b["g"] for b in B])
-bunion = unary_union([b["g"] for b in B])
+# skybridges and overhangs do not touch the ground: streets, pavements and lamp light pass under them
+bunion = unary_union([b["g"] for b in B if b["base"] < 3.5])
+bover = unary_union([b["g"] for b in B])
 
 # ---------------------------------------------------------------- streets
 WIDTH = {"secondary": 9.5, "tertiary": 7.6, "residential": 7.0, "unclassified": 6.5, "living_street": 5.0, "service": 3.6, "unknown": 0}
@@ -134,7 +136,7 @@ walk = walk.difference(bunion.buffer(-0.3))
 T0 = time.time()
 def tick(m): print(f"{time.time() - T0:6.1f}s {m}", flush=True)
 road_in = road.buffer(-2); road_out = road.buffer(.5); cyc_out = cyc.buffer(.4)
-for g_ in (road, road_in, road_out, cyc_out, bunion, DOMAIN, grass): shapely.prepare(g_)
+for g_ in (road, road_in, road_out, cyc_out, bunion, bover, DOMAIN, grass): shapely.prepare(g_)
 mtree = STRtree(medians or [Polygon()])
 def bdist(p): return B[btree.nearest(p)]["g"].distance(p)
 def mdist(p): return medians[mtree.nearest(p)].distance(p) if medians else 1e9
@@ -260,7 +262,7 @@ for m in medians:
             if inner.contains(q) and not occupied(q, .8): lamps.append((q.x, q.y, 0, 0, 0)); occupy(q.x, q.y, .4)
 # the promenade: a row of tall lamps on the land side of the beach, throwing light over the sand
 beach = []
-wetland = sand.union(sea).buffer(.1); shapely.prepare(wetland); landu = road.union(bunion); shapely.prepare(landu)
+wetland = sand.union(sea).buffer(.1); shapely.prepare(wetland); landu = road.union(bover); shapely.prepare(landu)
 for rr in lines(sand.buffer(4).simplify(.5).boundary):
     s = 6
     while s < rr.length:
@@ -272,7 +274,7 @@ for f in load("land"):
     if f["properties"]["class"] == "tree" and f["geometry"]["type"] == "Point":
         q = pgeom(f["geometry"])
         if inner.contains(q) and not road.contains(q) and bdist(q) > 1.5 and not occupied(q, 2): trees.append((q.x, q.y, rnd.uniform(.8, 1.1), rnd.randrange(3))); occupy(q.x, q.y, .6)
-gb = grass.difference(bunion.buffer(2.5)).difference(road.buffer(1.5))
+gb = grass.difference(bover.buffer(2.5)).difference(road.buffer(1.5))
 for p in polys(gb):
     for _ in range(int(p.area / 90)):
         a, b, c, d = p.bounds; q = Point(rnd.uniform(a, c), rnd.uniform(b, d))
@@ -283,11 +285,11 @@ for f in load("infrastructure"):
     k = KIND.get(f["properties"]["class"])
     if k is None: continue
     q = pgeom(f["geometry"]).centroid
-    if not inner.contains(q) or bunion.contains(q): continue
+    if not inner.contains(q) or bover.contains(q): continue
     r = near_road(q); np_ = r["g"].interpolate(r["g"].project(q)); a = math.atan2(np_.x - q.x, np_.y - q.y)
     if road_out.contains(q):                    # OSM node sits on the carriageway: push to the curb
         d = r["w"] / 2 + 1.0; q = Point(np_.x - math.sin(a) * d, np_.y - math.cos(a) * d)
-        if road.contains(q) or bunion.contains(q): continue
+        if road.contains(q) or bover.contains(q): continue
     if occupied(q, .5): continue
     props.append((q.x, q.y, a, k)); occupy(q.x, q.y, .5)
 
@@ -384,7 +386,8 @@ RES = 1.75
 wpx, hpx = int((x1 - x0) * RES), int((z1 - z0) * RES)
 occ = Image.new("L", (wpx, hpx)); dr = ImageDraw.Draw(occ)
 px = lambda x, z: ((x - x0) * RES, (z - z0) * RES)
-for b in B: dr.polygon([px(*c) for c in b["g"].exterior.coords], fill=255)
+for b in B:
+    if b["base"] < 3.5: dr.polygon([px(*c) for c in b["g"].exterior.coords], fill=255)
 occ = np.asarray(occ) > 0
 light = np.zeros((hpx, wpx, 3), np.float32)
 COL = [np.array([1.0, .72, .44]), np.array([.80, .90, 1.0])]

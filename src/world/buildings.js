@@ -107,12 +107,14 @@ export function parse(map) {
 function emit(b, out, near, shops, meta) {
   const R = rng(b.id + 1), pick = a => a[R() * a.length | 0];
   const tall = b.fl >= 8, tint = tall ? pick([[.62, .63, .64], [.74, .73, .70], [.5, .5, .5]]) : pick(PLASTER), trim = R() < .3 ? tint.map(v => v * .78) : tint;
-  const hasShop = b.e.some(e => e.shop >= 0), H = b.h, g0 = b.base > 0 ? 0 : hasShop ? 3.95 : 3.2, up = H - b.base - g0 - .75, nf0 = Math.max(0, b.fl - 1), nf = nf0 && up / nf0 > 4.3 ? Math.round(up / 3.6) : nf0, fh = nf ? up / nf : 0, big = !tall && b.area > 1700;
+  const hasShop = b.e.some(e => e.shop >= 0), H = b.h, g0 = b.base > 0 ? 0 : hasShop ? 3.95 : 3.2, up = H - b.base - g0 - .75, nf0 = Math.max(0, b.fl - 1), nf = nf0 && up / nf0 > 4.3 ? Math.round(up / 3.6) : nf0, fh = nf ? up / nf : 0, over = b.base > 3 && b.base < 9, big = !tall && (b.area > 1700 || over);
   const bau = !tall && R() < .62, bk = tall ? pick(['glass', 'rail']) : bau ? pick(['solid', 'solid', 'slit']) : pick(['solid', 'rail', 'closed', 'closed']), dep = 1.05 + R() * .5, side = R() < .5, bandF = .42 + R() * .3;
   const maxL = Math.max(0, ...b.e.filter(e => e.kind === 2).map(e => Math.hypot(e.bx - e.ax, e.bz - e.az)));
   // roof slab, parapet lining
   const roof = b.roof, ry = H - .55;
   for (let i = 0; i < roof.length; i += 6) { const p = [0, 2, 4].map(k => [roof[i + k] / 100, ry, roof[i + k + 1] / 100]); out.wall.quad([...p[0], ...p[2], ...p[1], ...p[1]], [0, 1, 0], { uv: [p[0], p[2], p[1], p[1]].flatMap(q => [q[0], q[2]]), tint: [.42, .42, .42, 0] }); }
+  // the underside of a skybridge
+  if (over) for (let i = 0; i < roof.length; i += 6) { const p = [0, 2, 4].map(k => [roof[i + k] / 100, b.base, roof[i + k + 1] / 100]); out.wall.quad([...p[0], ...p[1], ...p[2], ...p[2]], [0, -1, 0], { uv: [p[0], p[1], p[2], p[2]].flatMap(q => [q[0], q[2]]), tint: [.50, .49, .47, .10] }); }
   for (const hole of b.holes) for (let i = 0; i < hole.length - 2; i += 2) { const [ax, az, bx, bz] = hole.slice(i, i + 4).map(v => v / 100), l = Math.hypot(bx - ax, bz - az) || 1; for (const s of [1, -1]) { const q = [ax, 0, az, bx, 0, bz, bx, H, bz, ax, H, az]; out.wall.quad(s > 0 ? q : [...q.slice(3, 6), ...q.slice(0, 3), ...q.slice(9, 12), ...q.slice(6, 9)], [s * -(bz - az) / l, 0, s * (bx - ax) / l], { uv: [0, 0, l, 0, l, H, 0, H], tint: [...tint, 0] }); } }
   for (const e of b.e) {
     const f = frame(e), F = new Facade(out, f, tint), L = f.L, y0 = b.base > 0 ? b.base : -.05;

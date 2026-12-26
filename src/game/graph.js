@@ -22,14 +22,14 @@ export function createGraph(map) {
   /** shortest legal-ish ride: riding against a one-way counts three times its length */
   function route(x0, z0, x1, z1) {
     const A = project(x0, z0), B = project(x1, z1); if (!A || !B) return null;
-    const pay = (e, fwd, l) => l * (fwd || !e.one ? 1 : 3) * (e.cls === 'service' ? 1.6 : 1);
-    if (A.e === B.e) return { pts: cut(A.e, A.s, B.s), len: Math.abs(A.s - B.s) };
+    const pay = (e, fwd, l) => l * (fwd || !e.one ? 1 : 12) * (e.cls === 'service' ? 1.6 : 1);
+    const near = { pts: cut(A.e, A.s, B.s), len: Math.abs(A.s - B.s) }; if (A.e === B.e && (!A.e.one || B.s >= A.s || near.len < 25)) return near;
     const g = new Map(), from = new Map(), heap = [], H = i => Math.hypot(nodes[i].x - B.x, nodes[i].z - B.z);
     const push = (i, c, via) => { if (c >= (g.get(i) ?? 1e9)) return; g.set(i, c); from.set(i, via); let n = heap.length; heap.push([c + H(i), i, c]); while (n && heap[(n - 1) >> 1][0] > heap[n][0]) { const p = (n - 1) >> 1; [heap[p], heap[n]] = [heap[n], heap[p]]; n = p; } };
     const pop = () => { const r = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let n = 0; for (;;) { let m = n; for (const q of [2 * n + 1, 2 * n + 2]) if (q < heap.length && heap[q][0] < heap[m][0]) m = q; if (m === n) break; [heap[m], heap[n]] = [heap[n], heap[m]]; n = m; } } return r; };
     push(A.e.b, pay(A.e, true, A.e.len - A.s), null); push(A.e.a, pay(A.e, false, A.s), null); let end = null, best = 1e9;
     while (heap.length) { const [f, i, c] = pop(); if (f >= best) break; if (c > g.get(i)) continue; for (const [n, l, fwd] of [[B.e.a, B.s, true], [B.e.b, B.e.len - B.s, false]]) if (i === n && c + pay(B.e, fwd, l) < best) { best = c + pay(B.e, fwd, l); end = i; } for (const e of nodes[i].e) { const fwd = e.a === i; push(fwd ? e.b : e.a, c + pay(e, fwd, e.len), [i, e]); } }
-    if (end === null) return null; const legs = [cut(B.e, end === B.e.a && best === g.get(end) + pay(B.e, true, B.s) ? 0 : B.e.len, B.s)]; let i = end;
+    if (end === null) return A.e === B.e ? near : null; const legs = [cut(B.e, end === B.e.a && best === g.get(end) + pay(B.e, true, B.s) ? 0 : B.e.len, B.s)]; let i = end;
     for (let v = from.get(i); v; v = from.get(i)) { const [p, e] = v; legs.push(e.a === p ? e.pts : [...e.pts].reverse()); i = p; }
     legs.push(cut(A.e, A.s, i === A.e.b && Math.abs(g.get(i) - pay(A.e, true, A.e.len - A.s)) < 1e-6 ? A.e.len : 0));
     const pts = []; for (const l of legs.reverse()) for (const p of l) { const q = pts.at(-1); if (!q || Math.hypot(q[0] - p[0], q[1] - p[1]) > .05) pts.push(p); }

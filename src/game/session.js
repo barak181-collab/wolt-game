@@ -6,7 +6,7 @@ export const hhmm = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${
 
 /** kerbside pickup spots at lit food shops, and street-facing front doors */
 export function createPlaces(map, shops, graph, world) {
-  const spot = (x, z, nx, nz) => { const p = graph.project(x + nx * 5, z + nz * 5, e => e.cls !== 'service', 26); if (!p || !world.inBounds(p.x, p.z)) return null; const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz) || 1, k = Math.min(p.e.w * .16, d * .5); return { x: p.x + dx / d * k, z: p.z + dz / d * k, street: p.e.name, door: [x + nx * .4, z + nz * .4, nx, nz] }; };
+  const spot = (x, z, nx, nz) => { const p = graph.project(x + nx * 5, z + nz * 5, e => e.cls !== 'service', 26); if (!p || !world.inBounds(p.x, p.z) || world.solid(p.x, p.z, .6)) return null; const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz) || 1, k = Math.min(p.e.w * .16, d * .5); return { x: p.x + dx / d * k, z: p.z + dz / d * k, street: p.e.name, door: [x + nx * .4, z + nz * .4, nx, nz] }; };
   const food = [], homes = []; for (let i = 0; i < map.shops.length; i += 7) { const [x, z, nx, nz, , k, lit] = map.shops.slice(i, i + 7), s = shops[k]; if (!lit || !DISHES[s.sub]) continue; const p = spot(x / 100, z / 100, nx, nz); if (p?.street) food.push({ ...p, name: s.name, sub: s.sub, color: s.color }); }
   map.buildings.forEach((b, i) => { if (b.b > 0 || b.a < 90) return; for (let q = 0; q < b.e.length; q += 8) { const [ax, az, bx, bz, nx, nz, kind] = b.e.slice(q, q + 7); if (kind !== 2 || Math.hypot(bx - ax, bz - az) < 600) continue; const p = spot((ax + bx) / 200, (az + bz) / 200, nx, nz); if (p?.street) homes.push({ ...p, n: 1 + (i * 37 + q) % 148 }); break; } });
   return { food, homes };
