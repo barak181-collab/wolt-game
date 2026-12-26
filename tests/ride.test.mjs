@@ -11,7 +11,7 @@ test('Dizengoff is on the map, rideable and named from OSM', () => { const n = w
 test('Rothschild is on the map too', () => assert.ok(map.streets.some(s => s.n === 'שדרות רוטשילד')));
 test('never ends up inside a building, from 40 blind full-throttle rides', () => {
   const inside = (x, z) => map.buildings.some(b => { if (b.b >= 250) return false; let c = false; for (let i = 0; i < b.r.length; i += 6) { const q = b.r.slice(i, i + 6).map(v => v / 100), e = (a, d, f, g) => (f - a) * (z - d) - (g - d) * (x - a), p = e(q[0], q[1], q[2], q[3]), r = e(q[2], q[3], q[4], q[5]), s = e(q[4], q[5], q[0], q[1]); if ((p > 0 && r > 0 && s > 0) || (p < 0 && r < 0 && s < 0)) c = true; } return c; });
-  for (let k = 0; k < 40; k++) { const st = map.streets[(k * 97) % map.streets.length], s = createScooter(st.p[0] / 100, st.p[1] / 100, k); if (inside(s.x, s.z)) continue; run(s, { gas: 1, brake: 0, steer: Math.sin(k) }, world, 8); assert.ok(!inside(s.x, s.z), `ride ${k} ended in a wall at ${s.x.toFixed(1)},${s.z.toFixed(1)}`); }
+  let rode = 0; for (let k = 0; rode < 40; k++) { const st = map.streets[(k * 97) % map.streets.length], s = createScooter(st.p[0] / 100, st.p[1] / 100, k); if (!world.inBounds(s.x, s.z) || inside(s.x, s.z)) continue; rode++; run(s, { gas: 1, brake: 0, steer: Math.sin(k) }, world, 8); assert.ok(!inside(s.x, s.z), `ride ${k} ended in a wall at ${s.x.toFixed(1)},${s.z.toFixed(1)}`); }
 });
 test('open lane on the hero street: 200 m of Dizengoff without touching anything', () => {
   const n = world.street(-18, -625), s = createScooter(...n.t, n.heading); let d = 0, hits = 0;

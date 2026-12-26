@@ -52,7 +52,7 @@ async function boot() {
   // ---------------------------------------------------------------- input
   const down = new Set(), input = { gas: 0, brake: 0, steer: 0 }; let camMode = 0, playing = false;
   const MAP = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake', Space: 'brake', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right' };
-  const reset = () => { const n = world.street(s.x, s.z); if (n) Object.assign(s, createScooter(n.t[0], n.t[1], n.heading)); };
+  const reset = () => { const n = world.street(s.x, s.z); if (n && world.inBounds(...n.t)) Object.assign(s, createScooter(n.t[0], n.t[1], n.heading)); };
   addEventListener('keydown', e => { if (MAP[e.code]) { down.add(MAP[e.code]); if (playing) { e.preventDefault(); $('keys').classList.add('off'); } } if (e.repeat || !playing) return; if (e.code === 'KeyC') camMode = (camMode + 1) % 3; if (e.code === 'KeyR') reset(); });
   addEventListener('keyup', e => down.delete(MAP[e.code])); addEventListener('blur', () => down.clear());
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight, false); });

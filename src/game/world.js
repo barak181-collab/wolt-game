@@ -13,12 +13,14 @@ export function createWorld(map) {
   for (const s of map.streets) for (let i = 0; i < s.p.length - 2; i += 2) { const q = s.p.slice(i, i + 4).map(v => v / 100), [a, b, c, d] = q; roads.add(Math.min(a, c) - 14, Math.min(b, d) - 14, Math.max(a, c) + 14, Math.max(b, d) + 14, [a, b, c, d, s]); }
   for (const t of Object.values(map.ground.road)) for (let i = 0; i < t.length; i += 6) { const q = t.slice(i, i + 6).map(v => v / 100); tris.add(Math.min(q[0], q[2], q[4]), Math.min(q[1], q[3], q[5]), Math.max(q[0], q[2], q[4]), Math.max(q[1], q[3], q[5]), q); }
   const [X0, Z0, X1, Z1] = map.bounds.map(v => v / 100);
+  const m = 8;                                            // the ride stops this far inside the map edge
   return {
+    inBounds: (x, z) => x > X0 + m && x < X1 - m && z > Z0 + m && z < Z1 - m,
     push(x, z, r) {
       let dx = 0, dz = 0, nx = 0, nz = 0, hit = false; const out = (ux, uz, d) => { dx += ux * d; dz += uz * d; nx = ux; nz = uz; hit = true; };
       // map edge, then posts and cars, then walls: walls get the last word, and corners need a few passes
       for (let pass = 0; pass < 3; pass++) {
-        const m = 8; const px = x + dx, pz = z + dz; if (px < X0 + m) out(1, 0, X0 + m - px); if (px > X1 - m) out(-1, 0, px - X1 + m); if (pz < Z0 + m) out(0, 1, Z0 + m - pz); if (pz > Z1 - m) out(0, -1, pz - Z1 + m);
+        const px = x + dx, pz = z + dz; if (px < X0 + m) out(1, 0, X0 + m - px); if (px > X1 - m) out(-1, 0, px - X1 + m); if (pz < Z0 + m) out(0, 1, Z0 + m - pz); if (pz > Z1 - m) out(0, -1, pz - Z1 + m);
         for (const [cx, cz, cr] of discs.at(x + dx, z + dz)) { const vx = x + dx - cx, vz = z + dz - cz, d = Math.hypot(vx, vz) || 1e-6; if (d < cr + r) out(vx / d, vz / d, cr + r - d); }
         for (const [ax, az, bx, bz, ex, ez] of walls.at(x + dx, z + dz)) { const px = x + dx, pz = z + dz, ux = bx - ax, uz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * ux + (pz - az) * uz) / (ux * ux + uz * uz))), vx = px - ax - ux * t, vz = pz - az - uz * t, d = Math.hypot(vx, vz), s = vx * ex + vz * ez; if (d >= r) continue; if (s < 0 && t > 0 && t < 1) out(ex, ez, r + d); else if (d > 1e-6 && s >= 0) out(vx / d, vz / d, r - d); }
       }
