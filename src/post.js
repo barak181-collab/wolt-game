@@ -3,11 +3,11 @@ import * as THREE from 'three/webgpu';
 import { Fn, Loop, clamp, dot, exp, float, fract, getViewPosition, max, min, mix, mx_noise_float, pass, renderOutput, rtt, screenCoordinate, screenUV, uniform, uv, vec2, vec3, vec4, saturate, sin } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
-import { LAMP_Y, U, lightAt, smoothstep } from './env.js';
+import { LAMP_Y, U, knee, lightAt, smoothstep } from './env.js';
 
 export function buildPost(renderer, scene, camera, q) {
   const pipe = new THREE.RenderPipeline(renderer), sp = pass(scene, camera, { samples: q.msaa }), color = sp.getTextureNode(), depth = sp.getTextureNode('depth');
-  const world = uniform(camera.matrixWorld), inv = uniform(camera.projectionMatrixInverse), eye = uniform(new THREE.Vector3()), seed = uniform(0), dens = uniform(.030), exposure = uniform(1);
+  const world = uniform(camera.matrixWorld), inv = uniform(camera.projectionMatrixInverse), eye = uniform(new THREE.Vector3()), seed = uniform(0), dens = uniform(.045), exposure = uniform(1);
   const layers = new THREE.Layers(); layers.enable(1); sp.setLayers(layers);
   let c = color.rgb;
   if (q.ao) { const g = ao(depth, null, camera); g.resolutionScale = .5; g.distanceExponent.value = 1.4; g.radius.value = .7; g.scale.value = 1.15; const k = g.getTextureNode().r; c = c.mul(mix(float(1), k, .85)); }
@@ -17,7 +17,7 @@ export function buildPost(renderer, scene, camera, q) {
     Loop(n, ({ i }) => {
       const s = float(i).add(j).div(n), t = far.mul(s.mul(s)), dt = t.sub(prev); prev.assign(t);
       const P = eye.add(dir.mul(t)), under = smoothstep(LAMP_Y + .9, LAMP_Y - .6, P.y), wisp = mx_noise_float(vec3(P.xz.mul(.13), P.y.mul(.25).sub(U.time.mul(.12)))).mul(.55).add(.85);
-      const L = lightAt(P.xz, 2).mul(under.mul(.9).add(smoothstep(26, 6, P.y).mul(.10)));
+      const L = knee(lightAt(P.xz, 2), .5).mul(under.mul(.9).add(smoothstep(26, 6, P.y).mul(.10)));
       const h = P.sub(U.headPos), hl = max(h.length(), .5), cone = smoothstep(.90, .99, dot(h.div(hl), U.headDir)).mul(U.headOn);
       acc.addAssign(L.add(vec3(1, .94, .82).mul(cone.mul(7).div(hl.mul(hl).mul(.22).add(4)))).mul(wisp).mul(exp(t.mul(-.012))).mul(dt));
     });

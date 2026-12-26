@@ -34,7 +34,7 @@ async function boot() {
   progress(.4, 'מדליקים שלטים…');
   const b = map.bounds.map(v => v / 100); light.wrapS = light.wrapT = THREE.ClampToEdgeWrapping; lightTex.value = light; U.origin.value.set(b[0], b[1]); U.size.value.set(b[2] - b[0], b[3] - b[1]); U.scale.value = map.lightScale;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .12, 640); camera.layers.enable(1);
-  scene.fogNode = fog(vec3(.050, .036, .031), densityFogFactor(float(.0052)));
+  scene.fogNode = fog(vec3(.040, .036, .046), densityFogFactor(float(.0052)));
   const signs = await buildSigns(shops), leaf = leafTexture(), mirror = new WetMirror(q.mirror), dome = sky(); scene.add(dome);
   progress(.5, 'בונים את דיזנגוף…');
   const ground = buildGround(map, sets, mirror), city = await buildBuildings(map, shops, sets, signs, leaf), props = await buildProps(map, sets, leaf, city), rider = await buildRider(), world = createWorld(map);
@@ -46,7 +46,7 @@ async function boot() {
 
   // image-based light: photograph the street itself once, so paint and glass mirror the real neon
   const env = new THREE.CubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cube = new THREE.CubeCamera(.3, 400, env);
-  const capture = (x, z) => { rider.root.visible = false; cube.position.set(x, 2.4, z); props.update(x, z, { x: 0, z: 1 }); ground.update(x, z); cube.update(renderer, scene); scene.environment = env.texture; scene.environmentIntensity = 1; env.texture.needsPMREMUpdate = true; rider.root.visible = true; };
+  const capture = (x, z) => { rider.root.visible = false; cube.position.set(x, 2.4, z); props.update(x, z, { x: 0, z: 1 }, Infinity); ground.update(x, z); cube.update(renderer, scene); scene.environment = env.texture; scene.environmentIntensity = 1; env.texture.needsPMREMUpdate = true; rider.root.visible = true; };
   const post = buildPost(renderer, scene, camera, q);
 
   // ---------------------------------------------------------------- input
@@ -68,14 +68,14 @@ async function boot() {
     const h = world.push(cp.x, cp.z, .35); if (h) { cp.x += h[0]; cp.z += h[1]; }
     ct.set(s.x + sx * 3.2, s.y + look, s.z + sz * 3.2); camera.position.copy(cp); if (s.crash) camera.position.y += Math.sin(t * 70) * .05 * s.crash; camera.lookAt(ct); camera.rotateZ(-s.lean * .16); camera.fov = 56 + Math.abs(s.speed) * .75; camera.updateProjectionMatrix(); first = false;
   }
-  const lampSort = () => { const L = props.lamps.map(l => [Math.hypot(l.head[0] - camera.position.x - dir.x * 9, l.head[2] - camera.position.z - dir.z * 9), l]).filter(a => a[0] < 70).sort((a, b) => a[0] - b[0]).slice(0, NLAMPS); for (let i = 0; i < NLAMPS; i++) { const [d, l] = L[i] ?? [99], f = l ? Math.max(0, 1 - (d / 70) ** 2) * 30 : 0; U.lampPos.array[i].set(...(l?.head ?? [0, -99, 0]), 0); U.lampCol.array[i].set(1 * f, .68 * f, .36 * f, 0); } };
+  const lampSort = () => { const L = props.lamps.map(l => [Math.hypot(l.head[0] - camera.position.x - dir.x * 9, l.head[2] - camera.position.z - dir.z * 9), l]).filter(a => a[0] < 70).sort((a, b) => a[0] - b[0]).slice(0, NLAMPS); for (let i = 0; i < NLAMPS; i++) { const [d, l] = L[i] ?? [99], f = l ? Math.max(0, 1 - (d / 70) ** 2) * 30 : 0; U.lampPos.array[i].set(...(l?.head ?? [0, -99, 0]), 0); U.lampCol.array[i].set(1 * f, .76 * f, .50 * f, 0); } };
   let busy = 0;
   function frame(dt) {
     t += dt; if (!q.still) U.time.value = t;
     input.gas = down.has('gas') ? 1 : 0; input.brake = down.has('brake') ? 1 : 0; input.steer = (down.has('left') ? 1 : 0) - (down.has('right') ? 1 : 0);
     if (playing) { step(s, input, world, dt); hud.update(s, world.street(s.x, s.z), dt); }
     place(dt); camera.updateMatrixWorld(); camera.getWorldDirection(dir); dome.position.copy(camera.position);
-    const { x, z } = camera.position; busy = city.update(x, z, 1); ground.update(x, z); props.update(x, z, dir); lampSort();
+    const { x, z } = camera.position; busy = city.update(x, z, 1); ground.update(x, z); props.update(x, z, dir, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect)); lampSort();
     renderer.info.reset(); mirror.render(renderer, scene, camera); post.render();
   }
   place(0); camera.getWorldDirection(dir); lampSort(); capture(s.x, s.z); progress(.95, 'עוד רגע…'); frame(0); await new Promise(r => setTimeout(r, 30));

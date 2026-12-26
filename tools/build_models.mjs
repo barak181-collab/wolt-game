@@ -84,7 +84,7 @@ function scooter() {
     glassm: mesh((x, y, z) => ellipsoid(abs(x) - .30, y - 1.27, z - .417, .060, .043, .004), [-.45, 1.1, .3, .45, 1.4, .5], .004, 800),
     plate: mesh((x, y, z) => box(x, y - .40, z + .951, .085, .055, .003, .002), [-.2, .3, -1.05, .2, .5, -.9], .004, 300),
   };
-  save('scooter', [m, lod(m, .16)]);
+  save('scooter', [m, lod(m, .16), lod(m, .035)]);
   // thermal delivery box: soft-sided cube with piping and a lid
   const T = [-.32, .78, -1.12, .32, 1.36, -.42], q = (x, y, z) => box(x, y - 1.06, z + .77, .235, .235, .225, .028);
   const g = { box: mesh((x, y, z) => smin(q(x, y, z) + .004 * noise(x * 9, y * 9, z * 9), box(x, y - 1.275, z + .77, .243, .03, .233, .02), .006), T, .006, 7000),

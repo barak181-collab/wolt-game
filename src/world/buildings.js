@@ -180,13 +180,13 @@ function shopfront(F, L, g, y0, e, shops, near, R, out) {
     F.opening(a, .5, b, 2.95, near, lit_ ? [seed, 1.5, 0, 1] : [seed, 0, 1, 2], .32, 0);
     if (near) F.box(W, a, y0, -.32, b, .5, -.03, [.16, .15, .14, .02], undefined, 'bs'); else F.wall(a, y0, b, .5, 0, 0, [.16, .15, .14]);
     F.wall(a, 2.95, b, 3.85, 0, .02, [.12, .11, .10]);
-    const [q0, v0, q1, v1] = cellUV(k), amp = lit_ ? [5.2, 2.3, 3.2][styleOf(k)] * (seed % 17 === 3 ? -1 : 1) : .05, sw = Math.min(b - a - .1, 3.6), m = (a + b) / 2, d = near ? .17 : .06;
+    const [q0, v0, q1, v1] = cellUV(k), amp = lit_ ? [4.2, 1.15, 1.35][styleOf(k)] * (seed % 17 === 3 ? -1 : 1) : .05, sw = Math.min(b - a - .1, 3.6), m = (a + b) / 2, d = near ? .17 : .06;
     F.q(out.sign, m - sw / 2, 2.99, m + sw / 2, 2.99 + sw / 4 > 3.86 ? 3.84 : 2.99 + sw / 4, d, { uv: [q0, v0, q1, v0, q1, v1, q0, v1], amp: [amp] });
     if (near) F.box(D, m - sw / 2 - .03, 2.96, 0, m + sw / 2 + .03, Math.min(3.87, 3.02 + sw / 4), d - .003, [.05, .05, .055, .4]);
     if (lit_ && seed % 4 === 1) for (const h of [2.9, 3.93]) F.box(D, a, h, .1, b, h + .035, .135, [...col, -1]);        // neon outline (negative roughness = emissive)
     const { P, tx, tz } = F.f;
     if (lit_ && seed % 5 < 3 && uw > 3.6) {                  // blade sign over the pavement
-      const [c0, w0, c1, w1] = cellUV(k + 32), uu = u + .1, h0 = 4.12, h1 = 4.80, d0 = .16, d1 = 1.52, h = (c0 + c1) / 2, am = { amp: [amp > 0 ? 3.6 : -3.6] };
+      const [c0, w0, c1, w1] = cellUV(k + 32), uu = u + .1, h0 = 4.12, h1 = 4.80, d0 = .16, d1 = 1.52, h = (c0 + c1) / 2, am = { amp: [amp > 0 ? 2.8 : -2.8] };
       out.sign.quad([...P(uu + .06, h0, d1), ...P(uu + .06, h0, d0), ...P(uu + .06, h1, d0), ...P(uu + .06, h1, d1)], [tx, 0, tz], { uv: [c0, w0, h, w0, h, w1, c0, w1], ...am });
       out.sign.quad([...P(uu - .06, h0, d0), ...P(uu - .06, h0, d1), ...P(uu - .06, h1, d1), ...P(uu - .06, h1, d0)], [-tx, 0, -tz], { uv: [c0, w0, h, w0, h, w1, c0, w1], ...am });
       if (near) { F.box(D, uu - .058, h0 - .02, d0 - .02, uu + .058, h1 + .02, d1 + .02, [.05, .05, .055, .4]); F.box(D, uu - .015, 4.35, 0, uu + .015, 4.4, d0, [.1, .1, .1, .4]); }
@@ -208,7 +208,7 @@ function materials(sets, interiors, signTex, leafTex) {
   // --- plaster, aged by rain streaks and street dirt
   const ps = texture(sets.plaster.diff, uv.div(sets.plaster.size)).rgb, pn = texture(sets.plaster.nor, uv.div(sets.plaster.size));
   const streak = mx_noise_float(vec3(uv.x.mul(3.1), uv.y.mul(.16), 4)), blot = mx_noise_float(vec3(uv.mul(.42), 11)), vertical = abs(N.y).oneMinus();
-  const grime = saturate(streak.mul(.42).add(blot.mul(.35)).add(.10)).mul(vertical).add(smoothstep(1.4, 0, P.y).mul(.32));
+  const grime = saturate(streak.mul(.16).mul(blot.add(.5)).add(blot.mul(.34)).add(.12)).mul(vertical).add(smoothstep(1.4, 0, P.y).mul(.32));
   const base = tint.rgb.mul(ps.div(max(dot(ps, vec3(.333)), .001)).mul(dot(ps, vec3(.333)).mul(.55).add(.66)));
   const wallC = base.mul(mix(vec3(1), vec3(.48, .44, .38), grime.min(.85)));
   const wall = lit({ color: wallC, normal: null, rough: float(.86).sub(grime.mul(.2)), env: .5, glow: wallC.mul(vec3(1, .66, .36)).mul(tint.w.mul(1.25)) });
@@ -240,13 +240,14 @@ function materials(sets, interiors, signTex, leafTex) {
     const frm = max(max(step(fx, bw), step(fy, bw)), max(step(mu, .028).mul(isShop.oneMinus()), step(sm, .02).mul(stair)));
     // roll-down slats (trissim) / steel shop roller
     const slatP = mix(float(.052), float(.085), roller), sl = fract(p.y.div(slatP)), cover = max(step(w0.y.oneMinus(), shut), roller), slat = smoothstep(0, .35, sl).mul(smoothstep(1, .82, sl));
-    const slatCol = mix(mix(vec3(.72, .70, .64), vec3(.52, .47, .40), step(.6, h2)), vec3(.34, .35, .36), roller).mul(slat.mul(.55).add(.45)).mul(mx_noise_float(vec3(p.mul(vec2(1.2, .5)), seed)).mul(.25).add(.85));
+    const slatCol = mix(mix(vec3(.72, .70, .64), vec3(.52, .47, .40), step(.6, h2)), vec3(.52, .53, .55), roller).mul(mix(slat.mul(.55).add(.45), float(1), roller)).mul(mx_noise_float(vec3(p.mul(vec2(1.2, .5)), seed)).mul(.25).add(.85));
+    const rs = texture(sets.shutter.diff, vec2(P.xz.dot(Tn.xz), p.y).mul(.5)).rgb;
     const leak = step(sl, .10).mul(lit1).mul(.35).mul(warm);
     const irr = irradiance(P, N), nv = saturate(dot(I.negate(), N)), fres = pow(float(1).sub(nv), 5).mul(.92).add(.05);
     const frameC = mix(vec3(.62, .61, .58), vec3(.05, .05, .055), max(isShop, step(.7, h3))).mul(irr);
     const R = reflect(I, N), skyR = mix(vec3(.030, .026, .036), vec3(.012, .015, .026), saturate(R.y.mul(2))).add(irradiance(P.add(R.mul(vec3(9, 0, 9))), R).mul(.10));
     const glass = em.mul(fres.oneMinus()).mul(mix(float(1.15), float(1.0), isShop)).add(skyR.mul(fres).mul(2.2)).add(vec3(.004, .005, .007));
-    return mix(mix(glass, frameC, frm), slatCol.mul(irr).add(leak), cover);
+    return mix(mix(glass, frameC, frm), slatCol.mul(mix(vec3(1), rs.mul(1.7), roller)).mul(irr).add(leak), cover);
   });
   const win = new THREE.MeshBasicNodeMaterial(); win.colorNode = winNode(); win.fog = true;
   // --- painted metal, plastic, fabric. tint.w = roughness
@@ -290,7 +291,7 @@ export async function buildBuildings(map, shopInfo, sets, signTex, leafTex) {
         const d = Math.hypot(t.c[0] - x, t.c[1] - z) / map.tile, want = d < NEAR, vis = d < 5.2;
         if (vis && !t.far) queue.push([d + 2, t, 'far']); if (want && !t.near) queue.push([d, t, 'near']);
         if (!want && t.near && d > NEAR + .6) { free(t.near); t.near = null; } if (t.far && d > 7) { free(t.far); t.far = null; }
-        if (t.near) t.near.visible = true; if (t.far) t.far.visible = vis && !t.near;
+        if (t.far) t.far.visible = vis && !t.near;
       }
       queue.sort((a, b) => a[0] - b[0]);
       for (const [, t, k] of queue.slice(0, budget)) { t[k] = make(t, k === 'near'); group.add(t[k]); if (k === 'near' && t.far) t.far.visible = false; }

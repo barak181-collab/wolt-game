@@ -374,7 +374,7 @@ px = lambda x, z: ((x - x0) * RES, (z - z0) * RES)
 for b in B: dr.polygon([px(*c) for c in b["g"].exterior.coords], fill=255)
 occ = np.asarray(occ) > 0
 light = np.zeros((hpx, wpx, 3), np.float32)
-COL = [np.array([1.0, .62, .30]), np.array([.80, .90, 1.0])]
+COL = [np.array([1.0, .72, .44]), np.array([.80, .90, 1.0])]
 treearr = np.array([(t[0], t[1], t[2]) for t in trees])
 def splat(x, z, col, power, rad, fwd=None):
     n = int(rad * RES); cxp, czp = px(x, z); ci, cj = int(cxp), int(czp)

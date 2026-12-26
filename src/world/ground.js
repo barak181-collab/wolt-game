@@ -12,23 +12,23 @@ const reflection = (mirror, n, rough, p) => Fn(() => {
   const uv = screenUV.flipX().toVar(), dist = max(cameraPosition.sub(p).length(), 1), j = ign(screenCoordinate.xy);
   const nv = cameraViewMatrix.mul(vec4(n.x, 0, n.z, 0)).xy;
   uv.addAssign(vec2(nv.x.mul(-.10), nv.y.mul(.16)).mul(clamp(float(6).div(dist), .12, 1)));
-  const spread = rough.mul(.34).add(.004), sum = vec3(0).toVar(), N = 7;
+  const spread = rough.mul(.34).add(.004), sum = vec3(0).toVar(), N = 11;
   Loop(N, ({ i }) => {
     const t = float(i).add(j).div(N).sub(.5), w = float(1).sub(t.abs().mul(1.2));
-    sum.addAssign(mirror.tex.sample(uv.add(vec2(t.mul(spread).mul(.10), t.mul(spread)))).level(rough.mul(5.5)).rgb.min(vec3(14)).mul(w));
+    sum.addAssign(mirror.tex.sample(uv.add(vec2(t.mul(spread).mul(.10), t.mul(spread)))).level(rough.mul(6).add(.6)).rgb.min(vec3(14)).mul(w));
   });
   return sum.div(N * .70);
 })();
 
-function wetMaterial(mirror, { albedo, nrm, rough, wet, puddle, paint = null }) {
+function wetMaterial(mirror, { albedo, nrm, rough, wet, puddle, reflGain = 1.3 }) {
   const P = positionWorld, up = vec3(0, 1, 0), v = normalize(cameraPosition.sub(P));
   const ripple = mx_noise_float(vec3(P.xz.mul(9), U.time.mul(.6))).mul(.006);
   const n = normalize(mix(nrm, up.add(vec3(ripple, 0, ripple)), puddle.mul(.97)));
-  const r = mix(mix(rough, float(.30), wet), float(.03), puddle);
-  const dark = mix(float(1), float(.42), wet.mul(.8).add(puddle.mul(.2)));
+  const r = mix(mix(rough, float(.24), wet), float(.03), puddle);
+  const dark = mix(float(1), float(.34), wet.mul(.8).add(puddle.mul(.2)));
   const c = albedo.mul(dark);
   const f = pow(float(1).sub(saturate(dot(up, v))), 4).mul(.95).add(.045);
-  const refl = reflection(mirror, n, r, P).mul(f).mul(mix(wet.mul(.85), float(1), puddle)).mul(1.25);
+  const refl = reflection(mirror, n, r, P).mul(f).mul(mix(wet.mul(.9), float(1), puddle)).mul(reflGain);
   const m = new THREE.MeshBasicNodeMaterial(); m.fog = true;
   m.colorNode = c.mul(irradiance(P, n)).add(refl).add(lampSpecular(P, normalize(mix(up, n, .45)), max(r, .2)).mul(wet.mul(.30)));
   return m;
@@ -43,12 +43,12 @@ export function buildGround(map, sets, mirror) {
   {
     const a = set(sets.asphalt, P.xz.div(sets.asphalt.size), 1.1), b = set(sets.asphalt, vec2(P.x.mul(.36).add(P.z.mul(.21)), P.z.mul(.36).sub(P.x.mul(.21))).div(sets.asphalt.size), 1);
     const k = smoothstep(-.25, .25, mid), patch = smoothstep(.30, .33, mx_noise_float(vec3(floor(P.xz.div(vec2(3.1, 7.3))).mul(3.7), 5)));
-    const alb = mix(a.c, b.c, k).mul(big.mul(.22).add(.95)).mul(mix(float(1), float(.72), patch));
-    const h = lum(a.c).sub(.12).mul(1.2), puddle = smoothstep(.17, .30, big.mul(.75).add(low.mul(.35)).add(mid.mul(.16)).sub(h.mul(.5)));
+    const alb = mix(a.c, b.c, k).mul(.34).mul(big.mul(.22).add(.95)).mul(mix(float(1), float(.72), patch));
+    const h = lum(a.c).sub(.27).mul(.8), puddle = smoothstep(.10, .26, big.mul(.75).add(low.mul(.35)).add(mid.mul(.16)).sub(h.mul(.5)));
     const wet = smoothstep(-.75, .1, low.add(mid.mul(.4)));
-    const params = { nrm: normalize(mix(a.n, b.n, k)), rough: mix(a.a.y, b.a.y, k), wet: wet.mul(.45).add(.55), puddle };
+    const params = { nrm: normalize(mix(a.n, b.n, k)), rough: mix(a.a.y, b.a.y, k), wet: wet.mul(.45).add(.55), puddle, reflGain: 2.3 };
     mats.road = wetMaterial(mirror, { albedo: alb, ...params });
-    const wear = smoothstep(-.35, .15, mx_noise_float(vec3(P.xz.mul(6), 2)).add(mx_noise_float(vec3(P.xz.mul(1.3), 9)).mul(.6)));
+    const wear = smoothstep(-.75, .05, mx_noise_float(vec3(P.xz.mul(38), 2)).mul(.7).add(mx_noise_float(vec3(P.xz.mul(9), 4)).mul(.35)).add(mx_noise_float(vec3(P.xz.mul(1.1), 9)).mul(.45)));
     mats.paint = wetMaterial(mirror, { albedo: mix(alb.mul(1.3), vec3(.62, .61, .57), wear.mul(.88)), ...params, puddle: puddle.mul(.7) });
     mats.paint.polygonOffset = true; mats.paint.polygonOffsetFactor = -2; mats.paint.polygonOffsetUnits = -4;
   }

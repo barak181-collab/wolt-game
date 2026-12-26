@@ -17,11 +17,13 @@ export const U = {
   lampPos: uniformArray(Array.from({ length: NLAMPS }, () => new THREE.Vector4(0, -99, 0, 0))),
   lampCol: uniformArray(Array.from({ length: NLAMPS }, () => new THREE.Vector4())),
   headPos: uniform(new THREE.Vector3()), headDir: uniform(new THREE.Vector3(0, 0, 1)), headOn: uniform(1),
-  ambient: uniform(new THREE.Color(.020, .021, .034)),
+  ambient: uniform(new THREE.Color(.026, .034, .062)),
 };
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
 export const lightTex = texture(blank);
 
+/** rolls off light pools that stack several sources, the way an eye or a camera would, instead of clipping to white */
+export const knee = (c, k) => c.div(lum(c).mul(k).add(1));
 export const lightAt = (xz, lod = null) => {
   const uv = xz.sub(U.origin).div(U.size), s = (lod === null ? lightTex.sample(uv) : lightTex.sample(uv).level(lod)).rgb;
   return s.mul(s).mul(U.scale);
@@ -44,7 +46,7 @@ export const irradiance = Fn(([p, n]) => {
   const up = lum(L).mul(clamp(float(LAMP_Y).sub(p.y).mul(.16), -.8, .9));
   const dir = normalize(vec3(gx.mul(1.4), up.add(.0001), gz.mul(1.4)));
   const wrap = saturate(dot(n, dir).mul(.62).add(.42));
-  return L.mul(heightProfile(p.y)).mul(wrap).mul(U.gain).add(headlight(p, n)).add(U.ambient.mul(n.y.mul(.35).add(.65)));
+  return knee(L.mul(heightProfile(p.y)).mul(wrap).mul(U.gain), .32).mul(1.12).add(headlight(p, n)).add(U.ambient.mul(n.y.mul(.35).add(.65)));
 });
 
 /** GGX highlights of the nearest street lamps (the light map only carries diffuse) */
