@@ -13,7 +13,7 @@ export function createHud(map, act) {
   const cards = {
     offer: o => `<div class="row"><h2>הזמנה חדשה</h2><b>${nis(o.base)}</b></div><hr><p><strong>${esc(o.from.name)}</strong>, ${esc(o.from.street)}</p><p>אל ${esc(o.to.street)} ${o.to.n}</p><p class="dim">${esc(o.dish)} · ${(o.len / 1000).toFixed(1)} ק״מ</p><div class="do"><button data-a="accept"><kbd>E</kbd>לקחת</button><button data-a="reject"><kbd>Q</kbd>לוותר</button></div><div class="fuse"></div>`,
     pick: o => `<p class="dim">לאסוף מ</p><h2>${esc(o.from.name)}</h2><p>${esc(o.from.street)}</p><hr>${dish(o)}<div class="row"><span>תשלום</span><b>${nis(o.base)}</b></div>`,
-    drop: o => `<p class="dim">למסור ל${esc(o.who)}</p><h2>${esc(o.to.street)} ${o.to.n}</h2>${dish(o)}<hr><div class="row"><span data-k="lt">נשאר</span><b data-k="eta"></b></div><div class="row"><span>תשלום</span><b data-k="pay"></b></div><div class="row"><span>מצב האוכל</span><span data-k="fd"></span></div><div class="food"><i></i></div>`,
+    drop: o => `<p class="dim">למסור ל${esc(o.who.replace(/^ה(?=שותף)/, ''))}</p><h2>${esc(o.to.street)} ${o.to.n}</h2>${dish(o)}<hr><div class="row"><span data-k="lt">נשאר</span><b data-k="eta"></b></div><div class="row"><span>תשלום</span><b data-k="pay"></b></div><div class="row"><span>מצב האוכל</span><span data-k="fd"></span></div><div class="food"><i></i></div>`,
   };
   $('docket').onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a) act[a](); }; $('door').onclick = e => { const i = e.target.closest('button')?.dataset.i; if (i !== undefined) act.code(+i); };
   function docket(J) {
