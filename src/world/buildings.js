@@ -175,12 +175,14 @@ function plants(out, F, u, y, d, R) {                    // trailing balcony gre
     out.leaf.quad([...P(a - c, b - s, e - z), ...P(a + c, b - s, e + z), ...P(a + c, b + s, e + z), ...P(a - c, b + s, e - z)], [F.f.nx * .8, .6, F.f.nz * .8], { uv: [0, 0, 1, 0, 1, 1, 0, 1] }); }
 }
 
+/** rows of interiors.webp that suit each kind of shop; the rest are living rooms */
+const INSIDE = { food: [2, 4, 8], cafe: [2, 8], bar: [6, 8], kiosk: [5], shop: [3, 5, 6] };
 function shopfront(F, L, g, y0, e, shops, near, R, out) {
   const D = out.det, W = out.wall, flip = F.f.tx * (e.bx - e.ax) + F.f.tz * (e.bz - e.az) < 0; let id = e.shop, n = 0; const w = shops.w[id]; n = Math.max(1, Math.round(L / w));
   for (let i = 0; i < n; i++) {
     const s = id + (flip ? n - 1 - i : i), u = i * L / n, uw = L / n, k = shops.k[s], lit_ = shops.lit[s], a = u + .22, b = u + uw - .22, seed = (s * 37) % 1000, info = shops.info[k], col = shops.rgb[k];
     F.wall(u, y0, a, g); F.wall(b, y0, u + uw, g); F.wall(a, 3.85, b, g);
-    F.opening(a, .5, b, 2.95, near, lit_ ? [seed, 1.5, 0, 1] : [seed, 0, 1, 2], .32, 0);
+    F.opening(a, .5, b, 2.95, near, lit_ ? [seed, 1.5, -(INSIDE[info.type] ?? INSIDE.shop)[s % (INSIDE[info.type] ?? INSIDE.shop).length], 1] : [seed, 0, 1, 2], .32, 0);
     if (near) F.box(W, a, y0, -.32, b, .5, -.03, [.16, .15, .14, .02], undefined, 'bs'); else F.wall(a, y0, b, .5, 0, 0, [.16, .15, .14]);
     F.wall(a, 2.95, b, 3.85, 0, .02, [.12, .11, .10]);
     const [q0, v0, q1, v1] = cellUV(k), amp = lit_ ? [4.2, 1.15, 1.35][styleOf(k)] * (seed % 17 === 3 ? -1 : 1) : .05, sw = Math.min(b - a - .1, 3.6), m = (a + b) / 2, d = near ? .17 : .06;
@@ -229,7 +231,7 @@ function materials(sets, interiors, signTex, leafTex) {
     const tx = hs.x.mul(d.x.sign()).sub(o.x).div(select(abs(d.x).lessThan(1e-4), float(1e-4), d.x)), ty = hs.y.mul(d.y.sign()).sub(o.y).div(select(abs(d.y).lessThan(1e-4), float(1e-4), d.y)), tz = hs.z.div(d.z);
     const t = min(min(tx, ty), tz), hit = o.add(d.mul(t)), c = hit.sub(vec3(0, -.25, hs.z.mul(.5)));
     // sample a photographed CC0 interior, re-projected onto the room box
-    const nI = float(interiors.rows), row = floor(mix(h1.mul(2), h2.mul(nI), isShop)), ang = c.x.atan(c.z).div(6.28318).add(h3.mul(.25).add(floor(h2.mul(4)).mul(.25))), el = c.normalize().y.asin().div(3.14159).add(.5);
+    const nI = float(interiors.rows), row = floor(mix(h1.mul(2), shut.negate().add(.5), isShop)), ang = c.x.atan(c.z).div(6.28318).add(h3.mul(.25).add(floor(h2.mul(4)).mul(.25))), el = c.normalize().y.asin().div(3.14159).add(.5);
     const photo = texture(interiors, vec2(fract(ang), row.add(clamp(el.oneMinus(), .01, .99)).div(nI))).level(isShop.mul(-1).add(1).mul(1)).rgb;
     const wallCol = mix(mix(vec3(.75, .66, .52), vec3(.62, .68, .70), h1), vec3(.72, .55, .42), step(.75, h2));
     const lampGlow = saturate(float(1.5).div(c.sub(vec3(0, hs.y.mul(.8), 0)).length().add(.6)));
@@ -277,15 +279,17 @@ export async function buildBuildings(map, shopInfo, sets, signTex, leafTex) {
   for (let i = 0; i < map.shops.length; i += 7) { S.w.push(map.shops[i + 4] / 100); S.k.push(map.shops[i + 5]); S.lit.push(map.shops[i + 6]); S.pos.push([map.shops[i] / 100, map.shops[i + 1] / 100, map.shops[i + 2], map.shops[i + 3]]); }
   const list = parse(map), mats = materials(sets, interiors, signTex, leafTex), tiles = new Map(), group = new THREE.Group(); group.name = 'buildings';
   for (const b of list) { const x = b.e.reduce((a, e) => a + e.ax, 0) / b.e.length, z = b.e.reduce((a, e) => a + e.az, 0) / b.e.length, k = `${Math.floor(x / map.tile)},${Math.floor(z / map.tile)}`; (tiles.get(k) ?? tiles.set(k, { list: [], c: k.split(',').map(v => (+v + .5) * map.tile) }).get(k)).list.push(b); }
-  const make = (t, near) => {
-    const out = { wall: new Buf(WALL), win: new Buf(WIN), det: new Buf(DET), sign: new Buf(SIGN), leaf: new Buf({ position: 3, normal: 3, uv: 2 }) }, g = new THREE.Group();
-    for (const b of t.list) emit(b, out, near, S, b);
-    for (const k in out) if (out[k].n) { const m = new THREE.Mesh(out[k].geometry(), mats[k]); m.matrixAutoUpdate = false; m.name = k; if (near && (k === 'wall' || k === 'det')) { m.castShadow = true; m.receiveShadow = true; } g.add(m); }
-    g.userData.tris = Object.values(out).reduce((a, o) => a + o.n / 2, 0); return g;
+  const start = (t, near) => ({ t, near, i: 0, ks: null, g: new THREE.Group(), tris: 0, out: { wall: new Buf(WALL), win: new Buf(WIN), det: new Buf(DET), sign: new Buf(SIGN), leaf: new Buf({ position: 3, normal: 3, uv: 2 }) } });
+  /** one building or one buffer of a tile; true when the tile is complete */
+  const work = j => {
+    const { t, near, out, g } = j; if (j.i < t.list.length) { const b = t.list[j.i++]; emit(b, out, near, S, b); return false; }
+    j.ks ??= Object.keys(out).filter(k => out[k].n); const k = j.ks.pop();
+    if (k) { j.tris += out[k].n / 2; const m = new THREE.Mesh(out[k].geometry(), mats[k]); m.matrixAutoUpdate = false; m.name = k; if (near && (k === 'wall' || k === 'det')) { m.castShadow = true; m.receiveShadow = true; } g.add(m); }
+    g.userData.tris = j.tris; return !j.ks.length;
   };
   const NEAR = 1.9;                                       // near ring radius, in tiles
   const free = g => { group.remove(g); g.traverse(o => o.geometry?.dispose()); };
-  let queue = [];
+  let queue = [], job = null;
   return {
     group, list, shops: S,
     update(x, z, budget = 1) {
@@ -297,8 +301,15 @@ export async function buildBuildings(map, shopInfo, sets, signTex, leafTex) {
         if (t.far) t.far.visible = vis && !t.near;
       }
       queue.sort((a, b) => a[0] - b[0]);
-      for (const [, t, k] of queue.slice(0, budget)) { t[k] = make(t, k === 'near'); group.add(t[k]); if (k === 'near' && t.far) t.far.visible = false; }
-      return queue.length;
+      // budget > 1 (loading) builds whole tiles; in play a tile is spread over frames, about two milliseconds each
+      const end = budget > 1 ? Infinity : performance.now() + 2; let made = 0;
+      while (made < budget && (job || queue.length)) {
+        if (!job) { const [, t, k] = queue.shift(); job = start(t, k === 'near'); }
+        let done; do done = work(job); while (!done && performance.now() < end); if (!done) break;
+        const { t, near, g } = job, k = near ? 'near' : 'far'; job = null; made++; if (t[k]) continue; t[k] = g; group.add(g); if (near && t.far) t.far.visible = false;
+        if (performance.now() > end) break;
+      }
+      return queue.length + (job ? 1 : 0);
     },
   };
 }

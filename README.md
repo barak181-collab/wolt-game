@@ -1,23 +1,35 @@
 # ינשוף · משמרת לילה
 
 A night-shift delivery rider on a scooter in the real Tel Aviv, in the browser. Three.js on WebGPU, with a WebGL2 fallback.
-This stage is the world and a rideable scooter: no orders, traffic or pedestrians yet.
+Take an order, pick it up, find the door, guess which entry code is the real one, get paid. The shift ends with a payslip.
+
+- **Pay**: the fee drains once you are late. Food condition falls on crashes, bumps and hard turns, and sets the tip.
+- **Fines**: red lights, speeding and riding on the sidewalk come off the payslip. Speeding is noticed faster near a police car.
+- **City**: cars, buses, police, pedestrians and traffic lights on real streets across roughly 3 × 3.8 km, from the beach to Begin Road.
+- **Recording**: V gives a clean 9:16 picture with no interface; 1–8 pick a shot, 0 cuts automatically, and the scooter rides itself after 2.5 s without input.
 
 ```
 npm install
 npm run dev        # http://localhost:5173
-npm test           # physics and map checks
+npm test           # physics, map, traffic and delivery-loop checks
 ```
 
 | Key | |
 |---|---|
 | W / ↑ | throttle |
-| S / ↓ / Space | brake, then reverse |
+| S / ↓ | brake, then reverse |
 | A D / ← → | steer |
+| Space | slide |
+| E / Q | take / pass on an order |
+| 1 2 3 | door code |
 | C | camera |
+| H | horn |
+| M | mute |
 | R | back to the road |
+| V | 9:16 recording mode |
+| Esc / P | pause |
 
-URL switches: `?q=low|medium|high`, `?gl` forces WebGL2.
+URL switches: `?q=low|medium|high`, `?gl` forces WebGL2. For tools: `?still` (draw on request), `?sparse` (fewer cars and people), `?fixed` (no adaptive resolution).
 
 ## Where things come from
 
@@ -34,6 +46,8 @@ mkdir raw && python3 tools/fetch_map.py raw && python3 tools/build_map.py raw
 npm run models                                   # scooter, rider, cars
 node tools/build_interiors.mjs <dir of .hdr/.exr>
 npm run dev & npm run shots -- ride facade --gl  # browser screenshots into shots/
+node tools/playthrough.mjs 290 1                  # rides real deliveries in a browser and logs them
+node tools/closeup.mjs rider-back                 # vehicles and people up close
 ```
 
 ## How the night works
