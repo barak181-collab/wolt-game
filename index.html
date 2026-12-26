@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>אחרי חצות</title>
+<meta name="claude:search" content="Night street racing game in a wet procedural city, in Hebrew. Drive freely, drift, enter sprint, drift, time trial and police chase events, and tune and paint the car in a garage. Dark cinematic 3D look with neon signs and reflections. Keyboard, gamepad or touch.">
 <link rel="stylesheet" href="/src/ui/style.css">
 </head>
 <body>
@@ -18,10 +19,10 @@
   <button id="prompt" hidden></button>
   <div id="count" hidden></div>
 </div>
-<div id="touch" hidden><div class="pad"><button data-k="left" aria-label="שמאלה">‹</button><button data-k="right" aria-label="ימינה">›</button></div><div class="pad"><button data-k="handbrake">דריפט</button><button data-k="nitro">ניטרו</button><button data-k="brake">בלם</button><button data-k="gas">גז</button></div></div>
-<section id="title" class="screen"><h1>אחרי חצות</h1><p>עיר רטובה, כביש ריק, ואף אחד לא ישן.</p><button id="go" class="main" disabled><span id="load">טוען את העיר</span></button><div id="tiers" role="radiogroup" aria-label="איכות גרפיקה"><button data-q="low">קל</button><button data-q="medium">מאוזן</button><button data-q="high">גבוה</button></div><dl class="keys"><dt>W A S D / חצים</dt><dd>נהיגה</dd><dt>רווח</dt><dd>בלם יד לדריפט</dd><dt>Shift</dt><dd>ניטרו</dd><dt>E</dt><dd>כניסה לאירוע</dd><dt>G</dt><dd>מוסך</dd><dt>C / R / Esc</dt><dd>מצלמה, חילוץ, הפסקה</dd></dl></section>
+<div id="touch" hidden><button id="stop" aria-label="הפסקה">II</button><div class="pad"><button data-k="left" aria-label="שמאלה">‹</button><button data-k="right" aria-label="ימינה">›</button></div><div class="pad"><button data-k="handbrake">דריפט</button><button data-k="nitro">ניטרו</button><button data-k="brake">בלם</button><button data-k="gas">גז</button></div></div>
+<section id="title" class="screen"><h1>אחרי חצות</h1><p>עיר רטובה, כביש ריק, ואף אחד לא ישן.</p><button id="go" class="main" disabled><span id="load">טוען את העיר</span></button><div id="tiers" role="radiogroup" aria-label="איכות גרפיקה"><button data-q="low">קל</button><button data-q="medium">מאוזן</button><button data-q="high">גבוה</button></div><dl class="keys"><dt>W A S D / חצים</dt><dd>נהיגה</dd><dt>רווח</dt><dd>בלם יד לדריפט</dd><dt>Shift</dt><dd>ניטרו</dd><dt>E</dt><dd>כניסה לאירוע</dd><dt>G</dt><dd>מוסך</dd><dt>C / R / Esc</dt><dd>מצלמה, חילוץ, הפסקה</dd></dl><p id="credit">רכב: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a>, © 2024 Darmstadt Graphics Group, Eric Chadwick, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, בשינויים. טקסטורות: Poly Haven.</p></section>
 <section id="garage" class="panel" hidden><header><h2>מוסך</h2><b id="gcash"></b></header><h3>צבע</h3><div id="paints" class="sw"></div><h3>עיטור</h3><div id="wraps" class="seg"></div><h3>אור תחתון</h3><div id="glows" class="sw"></div><h3>כיוון רכב</h3><div class="tune"><span>אחיזה</span><input id="setup" type="range" min="0" max="1" step=".05" aria-label="כיוון בין אחיזה לדריפט"><span>דריפט</span></div><h3>שיפורים</h3><div id="parts"></div><button id="gout" class="main">חזרה לכביש</button></section>
-<section id="pause" class="screen" hidden><h2>הפסקה</h2><button id="resume" class="main">ממשיכים</button><button id="quit" hidden>פרישה מהאירוע</button><button id="mute">השתקה</button></section>
+<section id="pause" class="screen" hidden><h2>הפסקה</h2><button id="resume" class="main">ממשיכים</button><button id="pgarage">מוסך</button><button id="rescue">חילוץ לכביש</button><button id="quit" hidden>פרישה מהאירוע</button><button id="mute">השתקה</button></section>
 <section id="result" class="screen" hidden><h2 id="rtitle"></h2><div id="rrows"></div><button id="rok" class="main">חזרה לעיר</button></section>
 <script type="module" src="/src/main.js"></script>
 </body>

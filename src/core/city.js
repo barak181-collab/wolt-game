@@ -115,7 +115,7 @@ function furnish(city, block, taken) {
     r = createRng(hashSeed(city.seed, 31, block.id, side)); const a = block.corners[side], b = block.corners[(side + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-t[1], t[0]], cls = block.cls[side], out = Math.atan2(-n[0], -n[1]), clear = block.outline.length > 40 && block.kind === 'park' ? 26 : 11;
     const at = (u, inset) => [a[0] + t[0] * u + n[0] * inset, a[1] + t[1] * u + n[1] * inset], row = (kind, offset = 0, p = 1, extra) => { const o = PROPS[kind], c = Math.max(1, Math.round((L - clear * 2) / o.every)), s = (L - clear * 2) / c; for (let q = 0; q < c; q++) if (r.chance(p)) plant(kind, ...at(clear + (q + .5 + offset) * s, o.inset), out, r, extra); };
     if (cls !== 'highway') plant('signal', ...at(9, PROPS.signal.inset), out, r, { side });
-    row('lamp', 0, 1, { warm: block.zone === 'industrial' || r.chance(.82) ? 1 : 0 });
+    const street = side % 2 ? 100 + block.i + (side === 1 ? 1 : 0) : block.j + (side === 2 ? 1 : 0); row('lamp', 0, 1, { warm: createRng(hashSeed(city.seed, 33, street)).chance(.42) ? 1 : 0 });
     if (block.kind === 'lot') { row('barrier', 0, .55); continue; }
     if (cls === 'highway') { row('barrier', 0, .9); row(block.zone === 'residential' ? 'palm' : 'tree', .3, .6); continue; }
     if (block.zone !== 'industrial') { row(cls === 'avenue' ? 'palm' : 'tree', .33, .75); row('bench', .2, .6); row('meter', .1, cls === 'street' ? .7 : .2); row('newsbox', .4, .5); if (cls === 'avenue') row('shelter', .25, .8); }

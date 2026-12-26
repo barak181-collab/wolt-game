@@ -7,7 +7,9 @@ npm install
 npm run dev      # play at the printed address
 npm test         # physics, city rules, traffic, police, events
 npm run build    # static files in dist/
-node tools/shots.mjs shots   # screenshots of every scene
+node tools/shots.mjs shots            # screenshots of every scene
+node tools/play.mjs --part=live       # real key presses in a browser (also: events, tiers)
+node tools/nan.mjs                    # looks for broken pixels in the HDR buffer
 ```
 
 `src/core` is the game with no rendering and is what the tests cover. `src/render` draws it. `tools` rebuilds `public/assets` from its sources (see CREDITS.md).
