@@ -60,7 +60,9 @@ export function buildGround(map, sets, mirror) {
   }
   {
     const a = set(sets.concrete, P.xz.div(sets.concrete.size), 1);
-    mats.yard = lit({ color: a.c.mul(mid.mul(.3).add(.62)), rough: .8, env: .4 });
+    // front yards: old exposed-aggregate slabs with grown joints, damp like everything else tonight
+    const cell = P.xz.div(vec2(.8, .4)), off = floor(cell.y).mod(2).mul(.5), g2 = vec2(fract(cell.x.add(off)), fract(cell.y)), edge = max(g2.x.sub(.5).abs().sub(.485).mul(.8), g2.y.sub(.5).abs().sub(.47).mul(.4)), joint = smoothstep(-.004, .003, edge), tone = fract(sin(dot(vec2(floor(cell.x.add(off)), floor(cell.y)), vec2(12.99, 78.23))).mul(4375.5));
+    mats.yard = wetMaterial(mirror, { albedo: mix(a.c.mul(tone.mul(.35).add(1.0)).mul(mid.mul(.3).add(.95)), vec3(.05, .055, .035), joint.mul(.8)), nrm: a.n, rough: float(.55), wet: float(.55), puddle: smoothstep(.34, .5, big.mul(.75).add(mid.mul(.3))).mul(.7), reflGain: 1.5 });
     const g = set(sets.grass, P.xz.div(sets.grass.size), 1.4);
     mats.grass = lit({ color: g.c.mul(mid.mul(.35).add(.85)), rough: .85, env: .3 });
   }

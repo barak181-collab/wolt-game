@@ -37,3 +37,9 @@ test('the resolution governor settles instead of see-sawing', async () => {
   const heavy = run(34); assert.ok(34 * heavy.g.scale ** 2 < 21.5, `scale ${heavy.g.scale}`); assert.ok(heavy.log.filter(([t]) => t > 90000).length <= 4, 'keeps changing');
   assert.equal(run(10).g.scale, 1); assert.equal(run(400).g.scale, .5);
 });
+
+test('traffic survives everywhere on the map, dead ends included', async () => {
+  const { createTraffic, createLanes, towBlocking } = await import('../src/game/traffic.js');
+  const g = graph, lanes = createLanes(g); let seed = 5; const rng = () => (seed = seed * 16807 % 2147483647) / 2147483647, spots = g.edges.filter(e => e.live).filter((_, i) => i % 97 === 0);
+  for (const e of spots) { const [x, z] = g.at(e, e.len / 2), tr = createTraffic({ map, graph: g, lanes, world, rng }), me = { x, z, speed: 0, heading: 0, dir: 0 }; for (let i = 0; i < 1200; i++) tr.update(1 / 30, me, () => true, false); assert.ok(tr.V.every(v => Number.isFinite(v.x + v.z))); }
+});

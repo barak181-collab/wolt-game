@@ -7,7 +7,7 @@ export function createHud(map, act) {
   const owls = () => { for (const c of document.querySelectorAll('canvas.owl')) if (c.width !== 128) { c.width = c.height = 128; drawOwl(c.getContext('2d'), 64, 60, .98, BRAND.color, '#14120d'); } }; owls();
   const paths = map.streets.map(s => { const p = new Path2D(); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < s.p.length; i += 2) { p[i ? 'lineTo' : 'moveTo'](s.p[i] / 100, s.p[i + 1] / 100); a = Math.min(a, s.p[i]); c = Math.max(c, s.p[i]); b = Math.min(b, s.p[i + 1]); d = Math.max(d, s.p[i + 1]); } return { p, w: s.w / 100, big: s.c !== 'residential' && s.c !== 'service', n: s.n, bb: [a, b, c, d].map(v => v / 100) }; });
   let street = '', tick = 0, card = '', door = '', money = 0;
-  const toast = (cls, html) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; $('toasts').append(e); e.onanimationend = () => e.remove(); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); };
+  const toast = (cls, html) => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; const box = $(cls === 'fine' ? 'tickets' : 'toasts'); box.append(e); e.onanimationend = () => e.remove(); while (box.children.length > 3) box.firstChild.remove(); };
   const say = ({ from, body }) => { const e = document.createElement('li'); e.innerHTML = `<b>${esc(from)}</b>${esc(body).replace(/\b\d{4}\b/g, '<mark>$&</mark>')}`; e.dataset.code = /\d{4}/.test(body) ? 1 : ''; e.t = performance.now(); $('chat').append(e); while ($('chat').children.length > 4) $('chat').firstChild.remove(); };
   const dish = o => `<p>${esc(o.dish)}</p>`;
   const cards = {
