@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>אחרי חצות</title>
+<link rel="stylesheet" href="/src/ui/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" hidden>
+  <div id="rep"><span id="level">1</span><div><b id="cash">0</b><div class="bar"><i id="repbar"></i></div></div></div>
+  <div id="heat" hidden><span>מבוקש</span><i></i><i></i><i></i><i></i><i></i><b id="heatnote"></b></div>
+  <div id="race" hidden><b id="racemain"></b><span id="racesub"></span><div class="bar"><i id="racebar"></i></div></div>
+  <div id="combo" hidden><small id="combokind"></small><b id="combopts">0</b><em id="combochain"></em></div>
+  <div id="toast" role="status"></div>
+  <canvas id="map" width="360" height="360"></canvas>
+  <div id="dial"><canvas id="tach" width="440" height="440"></canvas><div id="speed"><b>0</b><small>קמ״ש</small></div><span id="gear">1</span></div>
+  <button id="prompt" hidden></button>
+  <div id="count" hidden></div>
+</div>
+<div id="touch" hidden><div class="pad"><button data-k="left" aria-label="שמאלה">‹</button><button data-k="right" aria-label="ימינה">›</button></div><div class="pad"><button data-k="handbrake">דריפט</button><button data-k="nitro">ניטרו</button><button data-k="brake">בלם</button><button data-k="gas">גז</button></div></div>
+<section id="title" class="screen"><h1>אחרי חצות</h1><p>עיר רטובה, כביש ריק, ואף אחד לא ישן.</p><button id="go" class="main" disabled><span id="load">טוען את העיר</span></button><div id="tiers" role="radiogroup" aria-label="איכות גרפיקה"><button data-q="low">קל</button><button data-q="medium">מאוזן</button><button data-q="high">גבוה</button></div><dl class="keys"><dt>W A S D / חצים</dt><dd>נהיגה</dd><dt>רווח</dt><dd>בלם יד לדריפט</dd><dt>Shift</dt><dd>ניטרו</dd><dt>E</dt><dd>כניסה לאירוע</dd><dt>G</dt><dd>מוסך</dd><dt>C / R / Esc</dt><dd>מצלמה, חילוץ, הפסקה</dd></dl></section>
+<section id="garage" class="panel" hidden><header><h2>מוסך</h2><b id="gcash"></b></header><h3>צבע</h3><div id="paints" class="sw"></div><h3>עיטור</h3><div id="wraps" class="seg"></div><h3>אור תחתון</h3><div id="glows" class="sw"></div><h3>כיוון רכב</h3><div class="tune"><span>אחיזה</span><input id="setup" type="range" min="0" max="1" step=".05" aria-label="כיוון בין אחיזה לדריפט"><span>דריפט</span></div><h3>שיפורים</h3><div id="parts"></div><button id="gout" class="main">חזרה לכביש</button></section>
+<section id="pause" class="screen" hidden><h2>הפסקה</h2><button id="resume" class="main">ממשיכים</button><button id="quit" hidden>פרישה מהאירוע</button><button id="mute">השתקה</button></section>
+<section id="result" class="screen" hidden><h2 id="rtitle"></h2><div id="rrows"></div><button id="rok" class="main">חזרה לעיר</button></section>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
