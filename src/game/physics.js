@@ -8,6 +8,9 @@ export const createScooter = (x, z, heading) => ({
 });
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ramp = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
+/** the fastest turn, in rad/s, that full lock and the wet tyres allow at a speed */
+export const authority = V => Math.min(Math.max(.1, V) * Math.tan(.60) / WHEELBASE, LIMITS.wet / Math.max(1.5, V));
+
 /** world: { push(x, z, r) -> [dx, dz, nx, nz, soft?] | null, onRoad(x, z) } ; input: { gas, brake, steer, slide } in [-1, 1].
  *  `impact` and `bump` hold the hardest knock of this call, for sound, food and camera. Runs on a fixed 120 Hz clock. */
 export function step(s, input, world, dt) {
@@ -27,7 +30,7 @@ function tick(s, i, world, dt) {
   a -= v * (.045 + (V > top ? .9 : 0)) + (V > .02 ? Math.sign(v) * (gas ? .1 : .62) : 0) + (upright ? 0 : v * 1.9);
   // --- steering: the rider asks for a lean, the machine's mass decides how fast it gets there
   s.steer = damp(s.steer, steer, steer ? 7 : 10, dt);
-  const tight = Math.max(.1, V) * Math.tan(.60) / WHEELBASE, hold = LIMITS.wet / Math.max(1.5, V), want = s.steer * Math.min(tight, hold) * Math.sign(v || 1);
+  const want = s.steer * authority(V) * Math.sign(v || 1);
   const goal = upright ? clamp(Math.atan(v * want / G), -LIMITS.lean, LIMITS.lean) : 1.32 * s.fall, w0 = upright ? 9.5 - 3.2 * ramp(4, 20, V) : 7;
   s.leanV += ((goal - s.lean) * w0 * w0 - s.leanV * 2 * .82 * w0) * dt; s.lean += s.leanV * dt;
   const byLean = G * Math.tan(clamp(s.lean, -1, 1)) / Math.max(2, V) * Math.sign(v || 1), k = ramp(2.2, 6.5, V);

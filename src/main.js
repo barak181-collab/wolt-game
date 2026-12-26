@@ -17,6 +17,7 @@ import { createLanes, createLaw, createTraffic, towBlocking } from './game/traff
 import { vehicleKit } from './world/vehicles.js';
 import { buildActors } from './world/actors.js';
 import { createScooter, step } from './game/physics.js';
+import { createHandlebar } from './game/handlebar.js';
 import { createAudio } from './game/audio.js';
 import { createPlaces, createSession } from './game/session.js';
 import { createPilot } from './game/autopilot.js';
@@ -67,12 +68,12 @@ async function boot() {
 
   // ---------------------------------------------------------------- state: intro -> play <-> pause -> slip
   let mode = 'intro', cine = false, auto = false, camMode = 0, idle = 0, J = createSession({ places, graph }), route = null, routeAt = 0, turn = null, nearBy = {}, nearAt = 0, tell = null;
-  const down = new Set(), input = { gas: 0, brake: 0, steer: 0, slide: 0 };
+  const down = new Set(), input = { gas: 0, brake: 0, steer: 0, slide: 0 }, bars = createHandlebar();
   const film = createCinema(world, m => { const p = pilot.path && auto ? pilot.path : null; if (p) { let i = 0, b = 1e9; p.forEach((q, k) => { const d = Math.hypot(q[0] - s.x, q[1] - s.z); if (d < b) { b = d; i = k; } }); return along(p.slice(i), m); } return [s.x + Math.sin(s.dir) * m, s.z + Math.cos(s.dir) * m, s.dir]; });
   const size = () => { const w = cine ? Math.min(innerWidth, innerHeight * 9 / 16) : innerWidth, h = cine ? w * 16 / 9 : innerHeight; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(Math.round(w), Math.round(h), false); };
   const act = { accept: () => J.accept(), reject: () => J.reject(), code: i => J.tryCode(i) }, hud = createHud(map, act);
   const setCine = v => { if (cine === v) return; cine = v; document.body.classList.toggle('cine', v); marker.group.visible = !v; idle = 9; auto = false; size(); if (v) film.start(s); else { pilot.clear(); first = true; } };
-  const setMode = m => { mode = m; $('pause').hidden = m !== 'pause'; $('slip').hidden = m !== 'slip'; $('hud').hidden = m !== 'play'; document.body.classList.toggle('riding', m === 'play'); pads.clear(); down.clear(); if (m === 'pause') $('resume').focus(); if (m === 'slip') $('again').focus(); audio.pause(m === 'pause'); };
+  const setMode = m => { mode = m; $('pause').hidden = m !== 'pause'; $('slip').hidden = m !== 'slip'; $('hud').hidden = m !== 'play'; document.body.classList.toggle('riding', m === 'play'); pads.clear(); down.clear(); bars.reset(); if (m === 'pause') $('resume').focus(); if (m === 'slip') $('again').focus(); audio.pause(m === 'pause'); };
   const reset = () => { const n = world.street(s.x, s.z) ?? (() => { const p = graph.project(s.x, s.z); return p && { t: [p.x, p.z], heading: p.h }; })(); if (!n) return; let h = n.heading; if (Math.cos(h - s.heading) < 0 && !n.oneway) h += Math.PI; if (world.inBounds(...n.t)) Object.assign(s, createScooter(n.t[0], n.t[1], h)); first = true; };
   const finish = () => { const p = J.payslip(); let best = 0; try { best = +localStorage.getItem('owl-best') || 0; if (p.net > best) localStorage.setItem('owl-best', p.net); } catch { /* storage may be blocked in a frame */ } hud.payslip(p, Math.max(best, p.net) > 0 ? Math.max(best, p.net) : 0); audio.ui('cash'); setMode('slip'); };
   const play = () => { if (mode !== 'intro') return; audio.start(); auto = false; pilot.clear(); first = true; blend = 1; blendFrom = { p: camera.position.clone(), q: camera.quaternion.clone(), f: camera.fov }; $('intro').classList.add('off'); setMode('play'); $('view').focus(); };
@@ -151,7 +152,7 @@ async function boot() {
       t += dt; if (!q.still) U.time.value = t; idle += dt; const hands = down.size > 0; if (hands) idle = 0; if (mode === 'intro' || cine) { if (hands && mode !== 'intro') { if (auto) { auto = false; pilot.clear(); } } else if (!auto && (mode === 'intro' || idle > 2.5)) { auto = true; pilot.roam(s); } } else if (!api?.auto) auto = false;
       if (api?.auto && mode === 'play' && !cine) { const T = J.target; if (!T) pilot.clear(); else if (!pilot.goal || pilot.goal[0] !== T.x || pilot.goal[1] !== T.z) pilot.to(s, T.x, T.z); auto = true; }
       if (auto) { if (pilot.drive(s, input, dt, { cruise: api?.auto ? 13 : 10.5, stop: !!api?.auto }) && !api?.auto) pilot.roam(s); if (input.reset) reset(); if (!pilot.path) { input.gas = input.steer = 0; input.brake = s.speed > .2 ? 1 : 0; } }
-      else { input.gas = down.has('gas') ? 1 : 0; input.brake = down.has('brake') ? 1 : 0; input.slide = down.has('slide') ? 1 : 0; input.steer = (down.has('left') ? 1 : 0) - (down.has('right') ? 1 : 0); }
+      else { input.gas = down.has('gas') ? 1 : 0; input.brake = down.has('brake') ? 1 : 0; input.slide = down.has('slide') ? 1 : 0; input.steer = bars.turn((down.has('left') ? 1 : 0) - (down.has('right') ? 1 : 0), s, dt, input.slide, s.road ? world.street(s.x, s.z)?.heading ?? null : null); }
       const on = !q.still || q.live; if (on) { traffic.update(Math.min(dt, .1), s, hidden, true); step(s, input, world, dt); wake.update(s, dt); } if (s.impact > .6) shake = Math.max(shake, Math.min(1, s.impact / 8));
       if (on && (mode === 'intro' || cine || J.time < 9)) graph.hurry(s, dt, traffic.time);
       if (mode === 'play' && !cine) game(Math.min(dt, .1)); events();
