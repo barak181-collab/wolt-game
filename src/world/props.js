@@ -5,11 +5,12 @@ import { abs, attribute, dot, float, fract, instanceIndex, instancedBufferAttrib
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { plateTexture } from './signs.js';
 import { FLAG } from './vehicles.js';
+import { loadBinary } from '../binary.js';
 import { PAINTS, tagged } from './actors.js';
 import { U, lit, rng, smoothstep } from '../env.js';
 
 export async function loadModel(name) {
-  const b = await fetch(`models/${name}.bin`).then(r => r.arrayBuffer()), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = 4 + n, lods = [];
+  const b = await loadBinary(`models/${name}`), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o = 4 + n, lods = [];
   for (const h of head) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(b, o + h.p, h.v * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, o + h.n, h.v * 4), 4, true));
     // vec3 view of the packed normals keeps both backends happy
     const q = new Float32Array(h.v * 3), s = new Int8Array(b, o + h.n, h.v * 4); for (let i = 0; i < h.v; i++) for (let k = 0; k < 3; k++) q[i * 3 + k] = s[i * 4 + k] / 127; g.setAttribute('normal', new THREE.BufferAttribute(q, 3));

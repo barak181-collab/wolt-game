@@ -29,7 +29,7 @@ npm test           # physics, map, traffic and delivery-loop checks
 | V | 9:16 recording mode |
 | Esc / P | pause |
 
-URL switches: `?q=low|medium|high`, `?gl` forces WebGL2. For tools: `?still` (draw on request), `?sparse` (fewer cars and people), `?fixed` (no adaptive resolution).
+URL switches: `?q=low|medium|high`, `?gl` forces WebGL2. Where the host drops the query, `#low`, `#medium` and `#high` work too. Phones get on-screen pads and start in low. For tools: `?still` (draw on request), `?sparse` (fewer cars and people), `?fixed` (no adaptive resolution).
 
 ## Where things come from
 

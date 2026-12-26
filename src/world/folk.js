@@ -1,5 +1,6 @@
 // The people of the city: anatomical bodies (public/people, built by tools/build_people.py) skinned on the GPU.
 // The pose of everybody in view is worked out here, 22 bones each, and handed to the vertex shader in one float texture.
+import { get, loadBinary } from '../binary.js';
 import * as THREE from 'three/webgpu';
 import { Discard, Fn, positionGeometry, abs, attribute, cameraPosition, dot, float, floor, fract, int, ivec2, max, mix, mx_noise_float, normalLocal, normalMap, normalWorld, normalize, positionWorld, pow, saturate, select, step, texture, textureLoad, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { lit, irradiance } from '../env.js';
@@ -73,7 +74,7 @@ function material(atlas, bumps, bones, lod, msaa) {
 }
 
 async function image(url, srgb, half) {
-  const b = await fetch(url).then(r => r.blob()), full = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), im = half ? await createImageBitmap(full, { resizeWidth: full.width / 2, resizeHeight: full.height / 2, premultiplyAlpha: 'none', resizeQuality: 'high' }) : full;
+  const b = await get(url).then(r => r.blob()), full = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), im = half ? await createImageBitmap(full, { resizeWidth: full.width / 2, resizeHeight: full.height / 2, premultiplyAlpha: 'none', resizeQuality: 'high' }) : full;
   const t = new THREE.Texture(im); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
 }
 
@@ -86,7 +87,7 @@ export class Folk {
     // the dark patch each shoe presses onto the pavement, and a wide faint one under the body
     const sm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false }), q = positionGeometry, r2 = q.x.mul(q.x).add(q.z.mul(q.z)).mul(4); sm.colorNode = vec3(0); sm.opacityNode = pow(saturate(float(1).sub(r2)), 1.6).mul(varying(attribute('dark', 'float'))); f.shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), sm, ROWS * 3); f.dark = new THREE.InstancedBufferAttribute(new Float32Array(ROWS * 3), 1).setUsage(THREE.DynamicDrawUsage); f.shade.geometry.setAttribute('dark', f.dark); f.shade.instanceMatrix.setUsage(THREE.DynamicDrawUsage); f.shade.frustumCulled = false; f.shade.renderOrder = 2; f.shade.layers.set(1); f.group.add(f.shade); f.shades = 0;
     f.cast = await Promise.all(CAST.map(async name => {
-      const [b, atlas, bumps] = await Promise.all([fetch(`people/${name}.bin`).then(r => r.arrayBuffer()), image(`people/${name}.webp`, true, half), image(`people/${name}_n.webp`, false, half)]), hl = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, hl))), rig = makeRig(head.joints);
+      const [b, atlas, bumps] = await Promise.all([loadBinary(`people/${name}`), image(`people/${name}.webp`, true, half), image(`people/${name}_n.webp`, false, half)]), hl = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, hl))), rig = makeRig(head.joints);
       const lods = head.lods.map((l, k) => { let o = 4 + hl + l.at; const take = (A, n) => { const r = new A(b, o, n); o += Math.ceil(r.byteLength / 4) * 4; return r; }, v = l.v, qp = take(Int16Array, v * 4), qn = take(Int8Array, v * 4), qu = take(Uint16Array, v * 2), bi = take(Uint8Array, v * 4), bw = take(Uint8Array, v * 4), kind = take(Uint8Array, v * 4), ix = take(Uint16Array, l.i), lid = k ? null : take(Int8Array, v * 4);
         const g = new THREE.InstancedBufferGeometry(), pos = new Float32Array(v * 3), nor = new Float32Array(v * 3), info = new Float32Array(v * 3);   // WebGPU allows eight vertex buffers, and all eight are used
         for (let i = 0; i < v; i++) { for (let q = 0; q < 3; q++) { pos[i * 3 + q] = qp[i * 4 + q] / 32767 * head.scale; nor[i * 3 + q] = qn[i * 4 + q] / 127; } info[i * 3] = kind[i * 4]; info[i * 3 + 1] = qn[i * 4 + 3] / 127; info[i * 3 + 2] = clamp01((pos[i * 3 + 1] - rig.J[B.chest].y) / .3) * clamp01(nor[i * 3 + 2] * .8 + .1); }

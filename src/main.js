@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { Fn, clamp, dot, float, max, mix, mx_fractal_noise_float, normalize, positionLocal, positionWorldDirection, cameraPosition, positionWorld, rangeFogFactor, fog, vec2, vec3, densityFogFactor, uniform } from 'three/tsl';
 import { LAMP_Y, NLAMPS, U, WetMirror, lightTex, loadSets, loadTexture, smoothstep } from './env.js';
+import { get, loadBinary } from './binary.js';
+import { createTouch, isPhone } from './game/touch.js';
 import { buildSigns } from './world/signs.js';
 import { buildGround } from './world/ground.js';
 import { buildBuildings } from './world/buildings.js';
@@ -25,7 +27,7 @@ import { buildWake } from './world/wake.js';
 import { buildMarker } from './world/marker.js';
 
 const Q = { low: { dpr: .75, msaa: 0, ao: false, haze: 7, mirror: .35 }, medium: { dpr: 1, msaa: 4, ao: true, haze: 10, mirror: .5 }, high: { dpr: 1.5, msaa: 4, ao: true, haze: 16, mirror: .6 } };
-const arg = new URLSearchParams(location.search), q = { ...(Q[arg.get('q')] ?? Q.medium), still: arg.has('still') };
+const arg = new URLSearchParams(location.search), level = Q[arg.get('q')] ?? Q[location.hash.slice(1)] ?? (isPhone() ? Q.low : Q.medium), q = { ...level, still: arg.has('still') };
 const $ = id => document.getElementById(id), progress = (v, t) => { $('bar').style.width = `${v * 100}%`; if (t) $('load').textContent = t; };
 
 function sky() {
@@ -42,8 +44,8 @@ async function boot() {
   const renderer = new THREE.WebGPURenderer({ canvas: $('view'), antialias: false, forceWebGL: arg.has('gl'), powerPreference: 'high-performance' });
   await renderer.init();
   renderer.toneMapping = THREE.NoToneMapping; renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * q.dpr); renderer.setSize(innerWidth, innerHeight, false); renderer.info.autoReset = false;
-  progress(.08); const json = u => fetch(u).then(r => { if (!r.ok) throw Error(`${u}: ${r.status}`); return r.json(); });
-  const [map0, bin, shops, sets, light] = await Promise.all([json('data/map.json'), fetch('data/ground.bin').then(r => { if (!r.ok) throw Error(`ground.bin: ${r.status}`); return r.arrayBuffer(); }), json('data/shops.json'), loadSets(['asphalt', 'pavers', 'plaster', 'concrete', 'grass', 'bark', 'shutter', 'sand']), loadTexture('data/light.webp', false, false)]);
+  progress(.08); const json = u => get(u).then(r => r.json());
+  const [map0, bin, shops, sets, light] = await Promise.all([json('data/map.json'), loadBinary('data/ground'), json('data/shops.json'), loadSets(['asphalt', 'pavers', 'plaster', 'concrete', 'grass', 'bark', 'shutter', 'sand']), loadTexture('data/light.webp', false, false)]);
   progress(.4, 'מדליקים שלטים…');
   const map = unpack(map0, bin), graph = createGraph(map), lanes = createLanes(graph); towBlocking(map, graph, lanes);
   const b = map.bounds.map(v => v / 100); light.wrapS = light.wrapT = THREE.ClampToEdgeWrapping; lightTex.value = light; U.origin.value.set(b[0], b[1]); U.size.value.set(b[2] - b[0], b[3] - b[1]); U.scale.value = map.lightScale;
@@ -51,7 +53,7 @@ async function boot() {
   scene.fogNode = fog(vec3(.040, .036, .046), densityFogFactor(float(.0052)));
   const signs = await buildSigns(shops), leaf = leafTexture(), mirror = new WetMirror(q.mirror), dome = sky(); scene.add(dome);
   progress(.5, 'בונים את דיזנגוף…');
-  const ground = buildGround(map, sets, mirror), city = await buildBuildings(map, shops, sets, signs, leaf), kit = vehicleKit(), props = await buildProps(map, sets, leaf, city, kit), rider = await buildRider(), world = createWorld(map), actors = await buildActors(kit, graph, world, { half: Q[arg.get('q')] === Q.low, msaa: (Q[arg.get('q')] ?? Q.medium).msaa > 0 }), traffic = createTraffic({ map, graph, lanes, world }); world.bodies = traffic.bodies;
+  const ground = buildGround(map, sets, mirror), city = await buildBuildings(map, shops, sets, signs, leaf), kit = vehicleKit(), props = await buildProps(map, sets, leaf, city, kit), rider = await buildRider(), world = createWorld(map), actors = await buildActors(kit, graph, world, { half: level === Q.low, msaa: level.msaa > 0 }), traffic = createTraffic({ map, graph, lanes, world }); world.bodies = traffic.bodies;
   scene.add(ground.group, city.group, props.group, actors.group, rider.root);
 
   const spawn = { x: -18, z: -625, heading: 0 }, near = world.street(spawn.x, spawn.z), at0 = [near?.t[0] ?? spawn.x, near?.t[1] ?? spawn.z, near?.heading ?? 0];
@@ -70,7 +72,7 @@ async function boot() {
   const size = () => { const w = cine ? Math.min(innerWidth, innerHeight * 9 / 16) : innerWidth, h = cine ? w * 16 / 9 : innerHeight; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(Math.round(w), Math.round(h), false); };
   const act = { accept: () => J.accept(), reject: () => J.reject(), code: i => J.tryCode(i) }, hud = createHud(map, act);
   const setCine = v => { if (cine === v) return; cine = v; document.body.classList.toggle('cine', v); marker.group.visible = !v; idle = 9; auto = false; size(); if (v) film.start(s); else { pilot.clear(); first = true; } };
-  const setMode = m => { mode = m; $('pause').hidden = m !== 'pause'; $('slip').hidden = m !== 'slip'; $('hud').hidden = m !== 'play'; down.clear(); if (m === 'pause') $('resume').focus(); if (m === 'slip') $('again').focus(); audio.pause(m === 'pause'); };
+  const setMode = m => { mode = m; $('pause').hidden = m !== 'pause'; $('slip').hidden = m !== 'slip'; $('hud').hidden = m !== 'play'; document.body.classList.toggle('riding', m === 'play'); pads.clear(); down.clear(); if (m === 'pause') $('resume').focus(); if (m === 'slip') $('again').focus(); audio.pause(m === 'pause'); };
   const reset = () => { const n = world.street(s.x, s.z) ?? (() => { const p = graph.project(s.x, s.z); return p && { t: [p.x, p.z], heading: p.h }; })(); if (!n) return; let h = n.heading; if (Math.cos(h - s.heading) < 0 && !n.oneway) h += Math.PI; if (world.inBounds(...n.t)) Object.assign(s, createScooter(n.t[0], n.t[1], h)); first = true; };
   const finish = () => { const p = J.payslip(); let best = 0; try { best = +localStorage.getItem('owl-best') || 0; if (p.net > best) localStorage.setItem('owl-best', p.net); } catch { /* storage may be blocked in a frame */ } hud.payslip(p, Math.max(best, p.net) > 0 ? Math.max(best, p.net) : 0); audio.ui('cash'); setMode('slip'); };
   const play = () => { if (mode !== 'intro') return; audio.start(); auto = false; pilot.clear(); first = true; blend = 1; blendFrom = { p: camera.position.clone(), q: camera.quaternion.clone(), f: camera.fov }; $('intro').classList.add('off'); setMode('play'); $('view').focus(); };
@@ -89,7 +91,11 @@ async function boot() {
   });
   addEventListener('keyup', e => down.delete(MAP[e.code])); addEventListener('blur', () => { down.clear(); if (mode === 'play' && !cine && !api.auto && !arg.has('bg')) setMode('pause'); }); addEventListener('resize', size);
 
+  const pads = createTouch($('pads'), { press: k => { if (mode === 'play') { down.add(k); idle = 0; } }, release: k => down.delete(k), actions: { pause: () => mode === 'play' && setMode('pause'), honk: () => { audio.honk(0, .22); traffic.scare?.(s); }, reset } });
+
   // ---------------------------------------------------------------- frame
+  // an upright phone sees a narrow slice, so its lens is wider
+  const tall = f => camera.aspect < 1 ? Math.min(84, Math.atan(Math.tan(f * Math.PI / 360) * Math.min(1.5, 1 / camera.aspect)) * 360 / Math.PI) : f;
   const CAMS = [[4.1, 1.9, 1.15, 0], [7.0, 3.0, 1.4, 0], [2.5, 1.4, 1.15, .5]], cp = new THREE.Vector3(), ct = new THREE.Vector3(), dir = new THREE.Vector3(); let yaw = s.heading, first = true, host = null, legF = 0, legWas = 0, free = null, t = 0, shake = 0, fov = 58, blend = 0, blendFrom = null, reach = 4;
   // the title sits on the right, so the start screen frames its subject left of centre
   // setViewOffset overwrites camera.aspect with the shape of the full size it is given
@@ -98,13 +104,13 @@ async function boot() {
     const tip = Math.min(1, Math.abs(s.lean) / 1.3) ** 4; rider.root.position.set(s.x, s.y + tip * .2, s.z); rider.root.rotation.set(0, s.heading, 0); const st = Math.abs(s.speed) < 1.3 && s.down <= 0 ? 1 : 0; legF += (st - legF) * (first || q.still ? 1 : 1 - Math.exp(-(st ? 7 : 10) * dt)); if (Math.abs(legF - legWas) > .002) rider.setLeg(legWas = legF); rider.body.rotation.set(s.pitch, 0, s.lean - legF * .04, 'YXZ'); rider.spin.value = s.wheel % 6.28318; rider.brake.value = input.brake || input.slide ? 1 : 0;
     const fx = Math.sin(s.heading), fz = Math.cos(s.heading); U.headPos.value.set(s.x + fx * .72, s.y + .85, s.z + fz * .72); U.headDir.value.set(fx, -.075, fz).normalize(); shake = Math.max(0, shake - dt * 2.6);
     if (free) { offset(0); camera.position.fromArray(free.eye); camera.lookAt(...free.at); camera.fov = free.fov ?? 50; camera.updateProjectionMatrix(); return; }
-    if (cine || mode === 'intro') { const v = film.update(s, dt, t); camera.position.fromArray(v.eye); camera.position.y = Math.max(.18, camera.position.y); camera.lookAt(...v.at); camera.rotateZ(v.roll); camera.fov = cine ? Math.min(82, Math.atan(Math.tan(v.fov * Math.PI / 360) * 1.6) * 360 / Math.PI) : v.fov; offset(cine ? 0 : .21); camera.updateProjectionMatrix(); return; }
-    offset(blend * .21);
+    if (cine || mode === 'intro') { const v = film.update(s, dt, t); camera.position.fromArray(v.eye); camera.position.y = Math.max(.18, camera.position.y); camera.lookAt(...v.at); camera.rotateZ(v.roll); camera.fov = cine ? Math.min(82, Math.atan(Math.tan(v.fov * Math.PI / 360) * 1.6) * 360 / Math.PI) : tall(v.fov); offset(cine || camera.aspect < 1 ? 0 : .21); camera.updateProjectionMatrix(); return; }
+    offset(camera.aspect < 1 ? 0 : blend * .21);
     // chase camera: hangs on the direction of travel, so a slide shows the scooter's flank
     const [dist, hgt, look, off] = CAMS[camMode], k = first ? 1 : 1 - Math.exp(-(3.4 + Math.abs(s.speed) * .09) * dt), aim = Math.abs(s.speed) < 1.2 ? s.heading : s.dir + s.slip * .35; let dy = aim - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw += dy * k;
     const D = dist + Math.abs(s.speed) * .05 + (s.throttle - input.brake * .8) * .25, sx = Math.sin(yaw), sz = Math.cos(yaw); let use = D; for (let d = 1; d <= D; d += .35) if (world.clear(s.x - sx * d + sz * off, s.z - sz * d - sx * off, .22)) { use = Math.max(1.5, d - .35); break; } reach = first ? use : use < reach ? use : reach + (use - reach) * (1 - Math.exp(-3 * dt));
     cp.set(s.x - sx * reach + sz * off, s.y * .6 + hgt - (D - reach) * .12, s.z - sz * reach - sx * off); ct.set(s.x + sx * 3.2, s.y * .6 + look, s.z + sz * 3.2); const j = shake * .09 + Math.max(0, Math.abs(s.speed) - 12) * .0008;
-    camera.position.set(cp.x + Math.sin(t * 61) * j, cp.y + Math.sin(t * 73 + 1) * j, cp.z + Math.sin(t * 67 + 2) * j); camera.lookAt(ct); camera.rotateZ(-Math.max(-.8, Math.min(.8, s.lean)) * .2); const want = 55 + Math.abs(s.speed) * .95; fov = first ? want : fov + (want - fov) * (1 - Math.exp(-4 * dt)); camera.fov = fov;
+    camera.position.set(cp.x + Math.sin(t * 61) * j, cp.y + Math.sin(t * 73 + 1) * j, cp.z + Math.sin(t * 67 + 2) * j); camera.lookAt(ct); camera.rotateZ(-Math.max(-.8, Math.min(.8, s.lean)) * .2); const want = 55 + Math.abs(s.speed) * .95; fov = first ? want : fov + (want - fov) * (1 - Math.exp(-4 * dt)); camera.fov = tall(fov);
     if (blend > 0 && blendFrom) { blend = Math.max(0, blend - dt / 1.5); const e = blend * blend * (3 - 2 * blend); camera.position.lerp(blendFrom.p, e); camera.quaternion.slerp(blendFrom.q, e); camera.fov += (blendFrom.f - camera.fov) * e; }
     camera.updateProjectionMatrix(); first = false;
   }
@@ -164,4 +170,4 @@ async function boot() {
   return api;
 }
 window.__boot = true;
-boot().then(() => { window.__ready = true; }, e => { console.error(e); $('fail').hidden = false; $('fail').textContent = 'המשחק לא נטען. צריך דפדפן עם WebGPU או WebGL2. נסו לרענן, או לפתוח ב-Chrome מעודכן.'; $('go').hidden = true; window.__error = String(e?.stack ?? e); });
+boot().then(() => { window.__ready = true; }, e => { console.error(e); $('fail').hidden = false; $('fail').textContent = e?.file ? 'המשחק לא נטען: חלק מהקבצים לא הגיעו. בדקו את החיבור ורעננו.' : 'המשחק לא נטען. צריך דפדפן עם WebGPU או WebGL2. נסו לרענן, או לפתוח ב-Chrome מעודכן.'; $('go').hidden = true; window.__error = String(e?.stack ?? e); });

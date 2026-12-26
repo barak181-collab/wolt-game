@@ -48,3 +48,14 @@ body.cine { background: #000; cursor: none; } body.cine #hud { display: none; } 
 @media (max-height: 700px) { #hud { zoom: .8; } }
 @media (max-width: 1080px) { #keys li:nth-child(n+6) { display: none; } }
 @media (prefers-reduced-motion: reduce) { #sign.pop, #docket, #chat li, #slip article, #door.shut { animation: none; } }
+
+/* phones: two thumbs at the bottom, everything to read above them */
+#pads { display: none; } body.touch.riding:not(.cine) #pads { display: block; } body.touch { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } body.touch #view, #pads, #pads button { touch-action: none; }
+#pads > button { position: fixed; bottom: calc(18px + env(safe-area-inset-bottom)); display: grid; place-items: center; width: 76px; height: 76px; border: 2px solid #f3f1ea55; border-radius: 20px; background: #0c0e1499; color: #f3f1ea; font: 900 19px Rubik, sans-serif; } #pads > button.on { background: #f6b414e6; color: var(--ink); }
+#pads svg { width: 40px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } #pads [data-k=left] { left: 14px; } #pads [data-k=right] { left: 98px; } #pads [data-k=gas] { right: 14px; height: 104px; } #pads [data-k=brake] { right: 98px; }
+#pads nav { position: fixed; left: 14px; top: 152px; display: grid; gap: 8px; } #pads nav button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: #0c0e14b8; color: #f3f1ea; font: 700 14px Rubik, sans-serif; }
+body.touch :is(#keys, #docket kbd, #door kbd) { display: none; } body.touch #hud { zoom: .72; }
+body.touch #sign { left: 18px; translate: none; } body.touch #mini { top: 84px; left: 18px; right: auto; bottom: auto; width: 116px; height: 116px; } body.touch #speed { left: 50%; translate: -50% 0; bottom: 160px; width: 120px; height: 120px; } body.touch #spd { inset: 34px 0 auto; font-size: 42px; } body.touch #speed span { bottom: 24px; }
+body.touch :is(#prompt, #door) { bottom: 300px; } body.touch #chat { bottom: 300px; left: 18px; width: 250px; } body.touch #tickets { top: 330px; left: 50%; translate: -50% 0; } body.touch #toasts { top: 42%; }
+@media (max-width: 700px) and (orientation: portrait) { #intro { padding: 0 24px 34px; } #intro h1 { font-size: 76px; } #intro > p { font-size: 18px; } }
+@media (orientation: landscape) { body.touch #sign { left: 50%; translate: -50% 0; } body.touch #mini { top: 22px; } body.touch #speed { bottom: 20px; } body.touch :is(#prompt, #door) { bottom: 150px; } body.touch #chat { left: 180px; bottom: 150px; } #pads nav { top: 118px; grid-auto-flow: column; } }
