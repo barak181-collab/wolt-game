@@ -4,6 +4,9 @@ import { clamp, wrapAngle } from './geometry.js';
 /** any car that is not one of the four: patrol cars, tests */
 export const SPEC = { push: 10.6, top: 74, brake: 15.5, wheelbase: 2.62, length: 4.45, width: 1.94, hold: 15.5, turn: 1, slide: 1, keep: 1, gears: [0, 13.5, 23, 34, 46, 60, 90], redline: 7500 };
 const REVERSE = 11, LOCK = .58, NITRO = 9.5;
+/* slip angle where a tyre grips best (about 6 degrees), and how lazily the body turns, in m2 */ const PEAK = .105, INERTIA = 1.55;
+/** sideways push of a tyre, -1..1, by slip angle: rises steeply, peaks, then lets go a little */
+export const tyre = a => { const x = Math.abs(a) / PEAK, v = x < 1 ? x * (1.5 - .5 * x * x) : 1 - .22 * (1 - Math.exp(-(x - 1) * .8)); return Math.sign(a) * v; };
 const STEP = 1 / 120, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 export const createCar = (x, z, heading, setup = .5, spec = SPEC) => ({
@@ -37,11 +40,12 @@ function tick(c, i, world, dt) {
   if (i.brake > 0) a -= f > .5 ? P.brake * i.brake : f > -REVERSE ? 6 * i.brake : 0; c.braking = i.brake > 0 && f > .5 ? 1 : 0; c.heat = Math.max(0, Math.min(1, (c.heat ?? 0) + ((c.braking || i.handbrake ? Math.max(0, V - 8) * .028 : 0) - .38 * (c.heat ?? 0)) * dt));
   if (i.handbrake) a -= clamp(f, -1, 1) * 5.2; a -= f * (.018 + (1 - surface) * .55) + (i.gas ? 0 : clamp(f, -1, 1) * 1.5);
   // --- steering: less lock with speed, quicker to unwind than to wind on
-  c.steer = damp(c.steer, i.steer, i.steer && Math.sign(i.steer) === Math.sign(c.steer || i.steer) ? 6.5 : 11, dt);
-  const limit = lateralLimit(c) * (.6 + .4 * surface), lock = LOCK * P.turn / (1 + (V / 21) ** 1.5), kin = f * Math.tan(c.steer * lock) / P.wheelbase, most = limit / Math.max(4, V), want = clamp(kin, -most, most);
+  c.steer = damp(c.steer, i.steer, i.steer && Math.sign(i.steer) === Math.sign(c.steer || i.steer) ? 8 - 2.5 * Math.min(1, V / 45) : 10, dt);
+  /* the stick asks for a share of the grip there is, so half a push is half a turn at any speed; the last bit pushes the front tyres past their best */
+  const limit = lateralLimit(c) * (.6 + .4 * surface), reach = Math.atan(P.wheelbase * limit / Math.max(16, V * V)), angle = clamp(c.steer * (reach + PEAK * (.10 + .34 * c.steer * c.steer * (1 - .75 * Math.min(1, V / 50)))) * P.turn ** .5, -LOCK, LOCK), kin = f * Math.tan(angle) / P.wheelbase, most = limit / Math.max(4, V), want = clamp(kin, -most, most);
   // --- does the rear let go?
-  const slip = V > 2 ? Math.atan2(-l, Math.abs(f)) * dir : 0, hard = Math.abs(c.steer) > .55 && V > 11 && V < 56;
-  if (!c.drifting && V > 8 && f > 0 && ((i.handbrake && Math.abs(c.steer) > .12) || (hard && c.setup * P.slide > .45 && i.gas > .8 && c.throttle > .8 && V < (14 + 26 * c.setup) * P.slide) || (hard && i.brake > 0 && c.setup > .3))) c.drifting = true;
+  const slip = V > 2 ? Math.atan2(-l, Math.abs(f)) * dir : 0, loose = Math.abs(slip) > .17 && V > 9 && V < 58;
+  if (!c.drifting && V > 8 && f > 0 && ((i.handbrake && Math.abs(c.steer) > .12) || (loose && i.gas > .5 && Math.abs(c.steer) > .12))) c.drifting = true;
   if (c.drifting) c.driftTime += dt; else c.driftTime = 0;
   if (c.drifting && (V < 6 || f < 0 || (Math.abs(slip) < .09 && Math.abs(c.steer) < .3 && c.driftTime > .35 && !i.handbrake))) c.drifting = false;
   if (c.drifting) {
@@ -51,14 +55,25 @@ function tick(c, i, world, dt) {
     const grip = (i.handbrake ? .75 : 1.75 - .55 * c.setup) + (Math.abs(c.steer) < .1 ? 1.6 : 0), side = clamp(-l * grip, -limit, limit); l += side * dt;
     // tyres scrub speed, but power out of the slide keeps most of it alive
     a -= Math.abs(Math.sin(slip)) * (i.gas ? 1.2 : 6.5) * clamp(V / 14, 0, 1); if (i.gas) a += Math.abs(Math.sin(slip)) * 3.4 * P.keep * c.throttle * (1 - V / P.top);
-  } else { c.yaw = damp(c.yaw, V < .4 ? 0 : want, 10, dt); l += clamp(-l * (12 - 3 * c.setup), -limit * 2.4, limit * 2.4) * dt; }
+  } else {
+    /* rolling slowly the car follows its wheels; faster, each axle has a tyre that must slip a little to push */
+    const roll = 1 - clamp((V - 3) / 5, 0, 1), y0 = damp(c.yaw, V < .4 ? 0 : want, 10, dt), l0 = l + clamp(-l * (12 - 3 * c.setup), -limit * 2.4, limit * 2.4) * dt;
+    if (roll >= 1 || f < 0) { c.yaw = y0; l = l0; } else {
+      const half = P.wheelbase / 2, F = Math.max(3, f), shift = clamp(-a * .012, -.13, .16); /* weight goes to the nose under braking, to the tail under power */
+      /* a tyre has one budget for turning, braking and driving together */ const push = i.gas ? Math.max(0, a) / limit : 0, stop = c.braking ? P.brake * i.brake / limit : 0, left = u => Math.sqrt(1 - Math.min(.85, u) ** 2);
+      const tail = 1.10 - .16 * c.setup * P.slide, nose = limit * (1 + shift) * left(stop * .62), rear = limit * (1 - shift) * tail * left(Math.max(push * (.45 + .35 * c.setup), stop * .40));
+      const front = -nose * tyre(Math.atan2(l + half * c.yaw, F) - angle), back = -rear * tyre(Math.atan2(l - half * c.yaw, F));
+      let y1 = c.yaw + ((front - back) * half / 2 / INERTIA) * dt; const l1 = l + (front + back) / 2 * dt; /* the car's own stability control: catches the tail late, later still on a loose setup */
+      const past = Math.max(0, Math.abs(slip) - .07 - .05 * c.setup); y1 -= y1 * Math.min(1, past * (34 - 20 * c.setup * (i.gas > .5 ? 1 : .3)) * dt) + (y1 - want) * (4.2 - 1.6 * c.setup) * dt; a -= Math.abs(front) / 2 * Math.abs(Math.sin(angle)) * .8;
+      c.yaw = y0 * roll + y1 * (1 - roll); l = l0 * roll + l1 * (1 - roll); }
+  }
   f += a * dt; if (!i.gas && !i.brake && Math.abs(f) < .12) f = 0; if (!i.gas && !i.brake && V < .4) l = 0;
   // --- velocity stays put in the world while the body turns under it
   c.vx = s * f + k * l; c.vz = k * f - s * l; c.heading += c.yaw * dt; c.x += c.vx * dt; c.z += c.vz * dt;
   const hit = world.collide?.(c); if (hit) bounce(c, hit); if (c.guide) unwedge(c, hit, i, dt);
   c.speed = Math.hypot(c.vx, c.vz); c.forward = c.vx * Math.sin(c.heading) + c.vz * Math.cos(c.heading); c.slip = c.speed > 2 && c.forward > 0 ? wrapAngle(c.heading - Math.atan2(c.vx, c.vz)) : 0; c.wheel = (c.wheel + c.forward * dt / .34) % 6.28318530718;
   // --- body on its springs
-  const lat = c.drifting ? c.yaw * V * .55 : c.yaw * f; c.rollV += ((clamp(lat * .0058, -.085, .085) - c.roll) * 120 - c.rollV * 13) * dt; c.roll += c.rollV * dt; c.pitchV += ((clamp(-a * .0032, -.035, .05) - c.pitch) * 120 - c.pitchV * 12) * dt; c.pitch += c.pitchV * dt;
+  const lat = c.drifting ? c.yaw * V * .55 : c.yaw * f * 1.15; c.rollV += ((clamp(lat * .0058, -.085, .085) - c.roll) * 120 - c.rollV * 13) * dt; c.roll += c.rollV * dt; c.pitchV += ((clamp(-a * .0032, -.035, .05) - c.pitch) * 120 - c.pitchV * 12) * dt; c.pitch += c.pitchV * dt;
   const ground = surface < 1 && surface > .8 ? .15 : 0; c.vy += ((ground - c.y) * 380 - c.vy * 27) * dt; c.y += c.vy * dt;
   // --- gearbox for the ear and the dial
   const G = P.gears, v = Math.max(0, c.forward); let g = c.gear; if (v > G[g] * .97 && g < 6) g++; else if (g > 1 && v < G[g - 1] * .74) g--; c.pop = Math.max(0, c.pop - dt * 6); if (g !== c.gear) { if (g > c.gear && c.throttle > .7) c.pop = 1; c.shift = g > c.gear ? .13 : .05; c.gear = g; }
