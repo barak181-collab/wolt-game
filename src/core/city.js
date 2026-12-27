@@ -103,6 +103,8 @@ export const PROPS = {
   bench: { every: 34, r: 1.1, inset: 2.0 }, bin: { every: 38, r: .45, inset: 1.0 }, hydrant: { every: 58, r: .35, inset: .7 }, meter: { every: 12, r: .2, inset: .55 }, bollard: { every: 21, r: .2, inset: .5 },
   cabinet: { every: 72, r: .7, inset: 3.6 }, newsbox: { every: 64, r: .5, inset: 1.0 }, sign: { every: 46, r: .2, inset: .6 }, shelter: { every: 170, r: 2.4, inset: 2.1, solid: true }, barrier: { every: 9, r: 1.0, inset: .7 }, container: { r: 3.4, solid: true }, cone: { r: .3 },
 };
+/** a ring walk and four ways in from the corners, as centre lines */
+export function parkPaths(b) { const R = 21, ring = Array.from({ length: 33 }, (_, i) => [b.x + Math.sin(i / 16 * Math.PI) * R, b.z + Math.cos(i / 16 * Math.PI) * R]); return [ring, ...b.corners.map(([x, z]) => { const l = Math.hypot(x - b.x, z - b.z), u = [(x - b.x) / l, (z - b.z) / l], far = l - 13, n = 8; return Array.from({ length: n + 1 }, (_, i) => { const d = R + (far - R) * i / n; return [b.x + u[0] * d, b.z + u[1] * d]; }); })]; }
 function furnish(city, block, taken) {
   const plant = (kind, x, z, heading, r, extra = {}) => {
     const near = taken.at(x, z), R = PROPS[kind].r;
@@ -126,5 +128,7 @@ function furnish(city, block, taken) {
   if (block.kind === 'lot') {
     const plot = insetPolygon(block.corners, [9, 9, 9, 9]), [p, q, , s] = plot;
     for (let k = 0; k < (block.zone === 'industrial' ? 5 : 0); k++) { const u = r.chance(.5) ? r.range(.02, .12) : r.range(.88, .98), v = r.range(.1, .9); plant('container', p[0] + (q[0] - p[0]) * u + (s[0] - p[0]) * v, p[1] + (q[1] - p[1]) * u + (s[1] - p[1]) * v, Math.atan2(s[0] - p[0], s[1] - p[1]), r, { stack: r.int(1, 3) }); }
-  } else if (block.kind === 'park') for (let k = 0; k < 46; k++) { const x = block.x + r.range(-52, 52), z = block.z + r.range(-52, 52); if (insideConvex(insetPolygon(block.corners, [6, 6, 6, 6]), x, z) && insideConvex(block.outline, x, z)) plant(r.chance(.75) ? 'tree' : 'bench', x, z, r.range(0, 6.28), r); }
+  } else if (block.kind === 'park') {
+    const inside = insetPolygon(block.corners, [7, 7, 7, 7]), ok = (x, z) => insideConvex(inside, x, z) && insideConvex(block.outline, x, z); parkPaths(block).forEach((way, w) => { way.forEach(([x, z], i) => { if (!ok(x, z)) return; if (w ? i === 4 : i % 8 === 4 && i < 32) { const a = Math.atan2(block.x - x, block.z - z) + (w ? Math.PI / 2 : 0); plant('lamp', x - Math.sin(a) * 2.3, z - Math.cos(a) * 2.3, a, r, { warm: 1 }); } taken.insert(x - 3, z - 3, x + 3, z + 3, { x, z, r: 1.9 }); }); });
+    for (let k = 0; k < 46; k++) { const x = block.x + r.range(-52, 52), z = block.z + r.range(-52, 52); if (insideConvex(insetPolygon(block.corners, [6, 6, 6, 6]), x, z) && insideConvex(block.outline, x, z)) plant(r.chance(.75) ? 'tree' : 'bench', x, z, r.range(0, 6.28), r); } }
 }
