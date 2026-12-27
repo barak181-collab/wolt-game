@@ -15,7 +15,7 @@ void main() {
     float cr = abs(n2.g - .5 + (n3.g - .5) * .16), cw = fwidth(cr) + .004; float crack = smoothstep(cw + .003, 0.0, cr) * smoothstep(.54, .66, n1.g) * exp(-dist * .02); c *= 1.0 - .6 * crack; ao *= 1.0 - .5 * crack; c *= 1.0 - .45 * smoothstep(.66, .82, n2.a) * n3.b; }
   else if (kind < 1.5) { c = mix(c, vec3(dot(c, vec3(.33))), .72) * mix(.55, .95, n1.b); c *= 1.0 - .35 * smoothstep(.62, .8, n2.r); }
   else if (kind < 2.5) c *= .42; else c *= 1.5 * mix(.7, 1.1, n1.g);
-  float worn = smoothstep(.30, .56, n3.r * .5 + n2.b * .55); if (paint > .5) { vec3 pc = paint > 1.5 ? vec3(.85, .50, .07) : vec3(.95, .97, .95); float k = mix(.62, 1.0, worn) * (.75 + .25 * A.g * 2.0); c = mix(c, pc, k * .92); rough = mix(rough, .45, k); nm *= 1.0 - .5 * k; }
+  float worn = smoothstep(.30, .56, n3.r * .5 + n2.b * .55); if (paint > .5) { vec3 pc = paint > 1.5 ? vec3(.85, .50, .07) : vec3(.95, .97, .95); float k = mix(.35, 1.0, smoothstep(170.0, 50.0, dist)) * mix(.62, 1.0, worn) * (.75 + .25 * A.g * 2.0); c = mix(c, pc, k * .92); rough = mix(rough, .45, k); nm *= 1.0 - .5 * k; }
   /* water: a damp film everywhere, standing puddles with ragged edges in the low spots */
   float film = uWet * (kind > 1.5 && kind < 2.5 ? .25 : .86), low = n1.b * .62 + n2.r * .30 + n3.b * .08, puddle = uWet * smoothstep(.52, .585, low + (kind < .5 ? .045 : -.03)) * (kind > 1.5 && kind < 2.5 ? 0.0 : 1.0) * step(.5, N.y), porous = 1.0 - .5 * film; c *= mix(porous, .30, puddle); rough = mix(mix(rough, rough * .36, film), .035, puddle); nm *= mix(.95, .03, puddle) * mix(1.0, .22, smoothstep(12.0, 60.0, dist));
   float rip = puddle * exp(-dist * .05); if (rip > .02) { vec2 g = p * 2.3; for (int i = 0; i < 2; i++) { vec2 id = floor(g), q = fract(g) - .5; float t = fract(uTime * .9 + hash2(id)), r = length(q - (vec2(hash2(id + 3.1), hash2(id + 7.7)) - .5) * .5); nm += normalize(q + 1e-4) * sin((r - t * .5) * 42.0) * smoothstep(.09, 0.0, abs(r - t * .5)) * (1.0 - t) * .10 * rip; g = g * 1.7 + 11.3; } }
@@ -24,7 +24,7 @@ void main() {
   vec3 o = c * L * ao + headLight(vP, n, V, rough, c, vec3(.04));
   float F = .035 + .965 * pow(1.0 - nv, 4.2); F *= mix(1.0 - rough * .45, 1.0, puddle); vec3 refl;
   if (uMirrorOn > .5 && N.y > .5) { vec4 q = uMirrorMat * vec4(vP.x, 0.0, vP.z, 1.0); vec2 s = q.xy / q.w; float soft = 1.0 / (1.0 + dist * .045); s += n.xz * vec2(.055, .11) * (.35 + soft); float lod = 1.0 + rough * 7.5; float str = .03 + rough * .42, jit = hash2(gl_FragCoord.xy) - .5; if (puddle < .95) { refl = vec3(0.0); float ws = 0.0; for (int i = -3; i <= 3; i++) { float t = (float(i) + jit * .8) / 3.0, w = exp(-t * t * 1.7); refl += mirrorAt(s + vec2(0.0, t * str), lod - 1.0 + abs(t) * 1.2) * w; ws += w; } refl /= ws; } else refl = vec3(0.0); refl = mix(refl, mirrorAt(s, 1.2), puddle); }
-  else { vec3 r = reflect(-V, n); refl = envLook(r, rough) + mapLight(p + r.xz * 5.0) * .05 / (rough + .25); }
+  else { vec3 r = reflect(-V, n); refl = envLook(r, N.y > .5 ? max(rough, .30) : rough) + mapLight(p + r.xz * 5.0) * .05 / (rough + .25); }
   o += refl * F * 1.7 * mix(1.0, .82, step(.5, paint)); if (N.y > .5 && !(kind > 1.5 && kind < 2.5)) { vec3 sn = normalize(vec3(nm.x * .5, 1.6, -nm.y * .5)); o += min(streaks(vP, sn, V, mix(.075, .03, puddle)), vec3(12.0)) * mix(.45, 1.25, n3.g); } gl_FragColor = vec4(o, 0.0); }`;
 export function buildGround(city, nav) {
   const L = { position: [3], normal: [4, Int8Array, true], info: [2, Uint8Array] }, road = new Streams(L), side = new Streams(L), marks = new Streams(L), up = [0, 1, 0, 0];
