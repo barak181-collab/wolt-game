@@ -97,21 +97,32 @@ export class WetMirror {
 }
 
 // ------------------------------------------------------------------ PBR texture sets
-const T = new THREE.TextureLoader();
-/** every loaded picture, so that they can go to the graphics card one by one instead of all in one frozen moment */
-export const pictures = [];
-let small = false;
-/** phones: every picture is loaded at half size, a quarter of the memory */
+let small = false; const waiting = [];
+/** phones and small machines: every picture is loaded at half size, a quarter of the memory */
 export const halveTextures = v => { small = v; };
-const half = im => { const c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); return c; };
-/** An <img> cannot time out, and a second <img> of the same address only joins the first. So a slow or refused one gets a rival that is fetched, and whichever arrives first wins. */
-const picture = (url, flip) => new Promise((ok, no) => {
-  let rival = false; const end = f => { clearTimeout(slow); f(); };
-  const fetched = async () => { const b = await (await get(url, { fresh: true })).blob(); return new THREE.Texture(await createImageBitmap(b, { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); };
-  const send = () => { if (rival) return; rival = true; fetched().then(t => { t.userData.turned = t.needsUpdate = true; end(() => ok(t)); }, e => end(() => no(e))); }, slow = setTimeout(send, 20000);
-  T.load(url, t => end(() => ok(t)), undefined, send);
-});
-const load = async (url, srgb, flip = true) => { const t = await picture(url, flip); if (small) t.image = half(t.image); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = small ? 4 : 8; t.flipY = flip && !t.userData.turned; if (srgb) t.colorSpace = THREE.SRGBColorSpace; pictures.push(t); return t; };
+/** a texture whose file is here but still packed; `sendPictures` opens it */
+export async function packed(url, { srgb = false, flip = true, half = small, anisotropy = small ? 4 : 8 } = {}) {
+  const t = new THREE.Texture(), blob = await (await get(url)).blob(); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = anisotropy; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  waiting.push({ t, blob, flip, half }); return t;
+}
+/** waits until the graphics card has worked through what it was given, so that the copies on the way there do not pile up */
+export const settled = async renderer => { const queue = renderer.backend.device?.queue; if (queue) await Promise.race([queue.onSubmittedWorkDone(), new Promise(r => setTimeout(r, 3000))]); await new Promise(r => setTimeout(r)); };
+/** Opens the pictures one at a time, hands each to the graphics card and drops it. Kept open together they fill the page's memory, and Chrome kills the page. */
+export async function sendPictures(renderer, onStep) {
+  for (let n = waiting.length, k = 1; waiting.length; k++) {
+    const { t, blob, flip, half } = waiting.shift(), how = { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+    let im = await createImageBitmap(blob, how); if (half) { const full = im; im = await createImageBitmap(full, { resizeWidth: full.width >> 1, resizeHeight: full.height >> 1, resizeQuality: 'high', premultiplyAlpha: 'none' }); full.close(); }
+    t.image = im; t.needsUpdate = true; renderer.initTexture(t); t.source.data = { width: im.width, height: im.height }; im.close(); onStep?.(k / n);
+    await settled(renderer);
+  }
+}
+/** for things that never change: once drawn, the graphics card has them and the page's own copy goes */
+export const rehearsal = { on: false };                   // compiling walks the scene as if drawing it, but sends nothing
+export function forget(mesh) {
+  mesh.onAfterRender = () => { if (rehearsal.on) return; mesh.onAfterRender = () => {}; const g = mesh.geometry; g.boundingSphere ?? g.computeBoundingSphere(); for (const a of [...Object.values(g.attributes), g.index]) if (a) a.array = new a.array.constructor(0); };
+  return mesh;
+}
+const load = async (url, srgb, flip = true, half = small) => { const t = await packed(url, { srgb, flip, half }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 export const loadTexture = load;
 export async function loadSets(names) {
   const man = await get('textures/manifest.json').then(r => r.json()).catch(() => ({})), out = {};

@@ -9,11 +9,11 @@ export function unpackLines(rows) {
 /** bytes that have arrived so far, for the progress line */
 export const net = { bytes: 0, onbytes: null };
 /** Fetches a file and returns it whole. A download that goes silent is dropped and tried again; a file that will not come is an error naming it. */
-export async function get(url, { quiet = 20000, tries = 3, fresh = false } = {}) {
+export async function get(url, { quiet = 20000, tries = 3 } = {}) {
   for (let n = 1, why = ''; ; n++) {
     const stop = new AbortController(); let timer = 0, had = 0; const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), quiet * n); };
     try {
-      alive(); const r = await fetch(url, { signal: stop.signal, cache: fresh || n > 1 ? 'reload' : 'default' }); if (!r.ok) { why = r.status; throw Error(why); }
+      alive(); const r = await fetch(url, { signal: stop.signal, cache: n > 1 ? 'reload' : 'default' }); if (!r.ok) { why = r.status; throw Error(why); }
       const parts = []; if (r.body) for (const reader = r.body.getReader(); ;) { const { done, value } = await reader.read(); if (done) break; alive(); parts.push(value); had += value.length; net.bytes += value.length; net.onbytes?.(net.bytes); } else parts.push(await r.arrayBuffer());
       return new Response(new Blob(parts, { type: r.headers.get('content-type') ?? '' }));
     } catch (e) {

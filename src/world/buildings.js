@@ -6,7 +6,7 @@ import {
   Fn, abs, attribute, cameraPosition, clamp, cross, dot, float, floor, fract, max, min, mix, mx_noise_float, normalWorldGeometry, normalize, positionWorld, pow, reflect,
   saturate, select, sin, step, texture, varying, vec2, vec3, vec4,
 } from 'three/tsl';
-import { U, bump, irradiance, lit, loadTexture, rng, toView, smoothstep } from '../env.js';
+import { U, bump, forget, irradiance, lit, loadTexture, rng, toView, smoothstep } from '../env.js';
 import { cellUV, styleOf } from './signs.js';
 
 const PLASTER = [[.86, .83, .76], [.88, .87, .83], [.80, .76, .67], [.78, .79, .78], [.84, .77, .62], [.72, .66, .56], [.83, .80, .78], [.76, .72, .70], [.70, .74, .74]];
@@ -276,7 +276,7 @@ function detailAtlas() {                                  // AC grille in the lo
 
 export { emit as _emit, Buf as _Buf, WALL, WIN, DET, SIGN };
 export async function buildBuildings(map, shopInfo, sets, signTex, leafTex) {
-  const interiors = await loadTexture('data/interiors.webp', true, false); interiors.wrapT = THREE.ClampToEdgeWrapping; interiors.rows = interiors.image.height / interiors.image.width * 2;
+  const interiors = await loadTexture('data/interiors.webp', true, false); interiors.wrapT = THREE.ClampToEdgeWrapping; interiors.rows = 9;
   const S = { w: [], k: [], lit: [], pos: [], info: shopInfo, rgb: shopInfo.map(s => new THREE.Color(s.color).toArray()) };
   for (let i = 0; i < map.shops.length; i += 7) { S.w.push(map.shops[i + 4] / 100); S.k.push(map.shops[i + 5]); S.lit.push(map.shops[i + 6]); S.pos.push([map.shops[i] / 100, map.shops[i + 1] / 100, map.shops[i + 2], map.shops[i + 3]]); }
   const list = parse(map), mats = materials(sets, interiors, signTex, leafTex), tiles = new Map(), group = new THREE.Group(); group.name = 'buildings';
@@ -286,7 +286,7 @@ export async function buildBuildings(map, shopInfo, sets, signTex, leafTex) {
   const work = j => {
     const { t, near, out, g } = j; if (j.i < t.list.length) { const b = t.list[j.i++]; emit(b, out, near, S, b); return false; }
     j.ks ??= Object.keys(out).filter(k => out[k].n); const k = j.ks.pop();
-    if (k) { j.tris += out[k].n / 2; const m = new THREE.Mesh(out[k].geometry(), mats[k]); m.matrixAutoUpdate = false; m.name = k; if (near && (k === 'wall' || k === 'det')) { m.castShadow = true; m.receiveShadow = true; } g.add(m); }
+    if (k) { j.tris += out[k].n / 2; const m = forget(new THREE.Mesh(out[k].geometry(), mats[k])); delete out[k]; m.matrixAutoUpdate = false; m.name = k; if (near && (k === 'wall' || k === 'det')) { m.castShadow = true; m.receiveShadow = true; } g.add(m); }
     g.userData.tris = j.tris; return !j.ks.length;
   };
   const NEAR = 1.9;                                       // near ring radius, in tiles

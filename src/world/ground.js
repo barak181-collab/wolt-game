@@ -3,7 +3,7 @@ import {
   Fn, Loop, attribute, cameraPosition, cameraViewMatrix, clamp, dot, float, floor, fract, max, mix, mx_noise_float, normalize, positionWorld, pow, saturate,
   screenCoordinate, screenUV, sin, step, texture, vec2, vec3, vec4, varying,
 } from 'three/tsl';
-import { U, bump, irradiance, lampSpecular, lit, lum, smoothstep } from '../env.js';
+import { U, bump, forget, irradiance, lampSpecular, lit, lum, smoothstep } from '../env.js';
 
 const ign = Fn(([p]) => fract(float(52.9829189).mul(fract(dot(p, vec2(.06711056, .00583715))))));
 
@@ -87,7 +87,7 @@ export function buildGround(map, sets, mirror) {
   }
   const Yof = { road: 0, walk: .14, yard: .13, grass: .17, cycle: .14, sea: -.02, surf: 0, swash: 0, sand: .06 };
   const tiles = new Map();
-  const add = (key, geo, mat, name) => { const m = new THREE.Mesh(geo, mat); m.layers.set(1); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = name; let t = tiles.get(key); if (!t) { tiles.set(key, t = new THREE.Group()); const [i, j] = key.split(',').map(Number); t.userData.c = [(i + .5) * map.tile, (j + .5) * map.tile]; group.add(t); } t.add(m); };
+  const add = (key, geo, mat, name) => { const m = forget(new THREE.Mesh(geo, mat)); m.layers.set(1); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = name; let t = tiles.get(key); if (!t) { tiles.set(key, t = new THREE.Group()); const [i, j] = key.split(',').map(Number); t.userData.c = [(i + .5) * map.tile, (j + .5) * map.tile]; group.add(t); } t.add(m); };
   for (const [kind, by] of Object.entries(map.ground)) for (const [key, t] of Object.entries(by)) {
     const n = t.length / 2, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const s = i - i % 3 + [0, 2, 1][i % 3]; pos[i * 3] = t[s * 2] / 100; pos[i * 3 + 1] = Yof[kind]; pos[i * 3 + 2] = t[s * 2 + 1] / 100; nor[i * 3 + 1] = 1; }
@@ -123,5 +123,5 @@ export function buildGround(map, sets, mirror) {
   const mk = lit({ color: mix(stone.mul(.85), col, isB.add(isR).mul(worn).mul(.9)).mul(joint.mul(.6).add(.4)), rough: .32, spec: true, env: .5 });
   for (const [k, o] of kerb) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3)); g.setAttribute('kerb', new THREE.Float32BufferAttribute(o.c, 3)); g.setIndex(o.i); add(k, g, mk, 'kerb'); }
   kerb.clear(); byTile.clear();                         // the closure below would keep these big arrays alive
-  return { group, update(x, z) { for (const t of group.children) { const d = Math.max(Math.abs(t.userData.c[0] - x), Math.abs(t.userData.c[1] - z)); t.visible = d < 430; if (d > 620 && t.userData.on) { t.userData.on = false; for (const m of t.children) m.geometry.dispose(); } else if (t.visible) t.userData.on = true; for (const m of t.children) if (m.name === 'kerb' || m.name === 'yard') m.visible = d < 260; } } };
+  return { group, update(x, z) { for (const t of group.children) { const d = Math.max(Math.abs(t.userData.c[0] - x), Math.abs(t.userData.c[1] - z)); t.visible = d < 430; for (const m of t.children) if (m.name === 'kerb' || m.name === 'yard') m.visible = d < 260; } } };
 }

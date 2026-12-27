@@ -1,10 +1,9 @@
 // The people of the city: anatomical bodies (public/people, built by tools/build_people.py) skinned on the GPU.
 // The pose of everybody in view is worked out here, 22 bones each, and handed to the vertex shader in one float texture.
-import { get, loadBinary } from '../binary.js';
+import { loadBinary } from '../binary.js';
 import * as THREE from 'three/webgpu';
-import { pictures } from '../env.js';
 import { Discard, Fn, positionGeometry, abs, attribute, cameraPosition, dot, float, floor, fract, int, ivec2, max, mix, mx_noise_float, normalLocal, normalMap, normalWorld, normalize, positionWorld, pow, saturate, select, step, texture, textureLoad, varying, vec2, vec3, vec4 } from 'three/tsl';
-import { lit, irradiance } from '../env.js';
+import { lit, irradiance, packed } from '../env.js';
 
 export const CAST = ['noam', 'maya', 'avi', 'tigist', 'dawit', 'rina', 'yosef', 'lin', 'noga', 'eli'];
 const SIDES = ['L', 'R'], NAMES = ['pelvis', 'spine', 'chest', 'neck', 'head', ...SIDES.flatMap(s => ['clav', 'uarm', 'farm', 'hand', 'thigh', 'shin', 'foot', 'toe'].map(b => `${b}.${s}`)), 'prop'], N = NAMES.length, B = Object.fromEntries(NAMES.map((n, i) => [n, i]));
@@ -74,10 +73,7 @@ function material(atlas, bumps, bones, lod, msaa) {
   return m;
 }
 
-async function image(url, srgb, half) {
-  const b = await get(url).then(r => r.blob()), full = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), im = half ? await createImageBitmap(full, { resizeWidth: full.width / 2, resizeHeight: full.height / 2, premultiplyAlpha: 'none', resizeQuality: 'high' }) : full;
-  const t = new THREE.Texture(im); t.flipY = false; t.premultiplyAlpha = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; pictures.push(t); return t;
-}
+const image = (url, srgb, half) => packed(url, { srgb, half, flip: false, anisotropy: 4 });
 
 /** both lids shut for a tenth of a second every few seconds */
 const blink = (t, s) => { const u = (t * (.21 + s * .08) + s * 17) % 1 / (.21 + s * .08); return u < .22 ? Math.sin(u / .22 * Math.PI) : 0; };

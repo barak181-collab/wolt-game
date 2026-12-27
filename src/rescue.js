@@ -3,8 +3,11 @@
 const KEY = 'owl-boot', TAG = 'owl-light', store = f => { try { return f(localStorage); } catch { return null; } };   // storage may be blocked in a frame
 /** the light version was asked for; the frame's name is a second memory, in case the reload drops the #hash */
 export const isLight = () => location.hash === '#light' || window.name.includes(TAG);
-/** true when the last visit ended without a goodbye: the browser killed it, usually for memory */
-export const diedLastTime = () => { const t = +store(s => s.getItem(KEY)) || 0; return Date.now() - t < 15 * 60e3; };
+/** How often the browser has killed this page in the last week, usually for memory: a visit that ended without a goodbye left its mark. Remembered, so that the next visit does not walk into the same wall. */
+export const deaths = (() => {
+  const [n, at] = (store(s => s.getItem(KEY + '-deaths')) ?? '').split('@').map(Number), old = at && Date.now() - at < 7 * 864e5 ? n : 0, t = +store(s => s.getItem(KEY)) || 0; if (Date.now() - t > 15 * 60e3) return old;
+  store(s => { s.setItem(KEY + '-deaths', `${old + 1}@${Date.now()}`); s.removeItem(KEY); }); return old + 1;
+})();
 const mark = () => store(s => s.setItem(KEY, Date.now())), clear = () => store(s => s.removeItem(KEY));
 /** leaves a mark while the page is on screen; leaving or hiding it in the normal way wipes the mark */
 export function watch() { mark(); setInterval(() => { if (!document.hidden && !done) mark(); }, 20000); addEventListener('pagehide', clear); document.addEventListener('visibilitychange', () => document.hidden ? clear() : mark()); }

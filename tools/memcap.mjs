@@ -1,0 +1,7 @@
+// cap.mjs <port> <label> [gl]: does the page survive under the memory cap of the group this was started in?
+import { chromium } from 'playwright'; const [port,label,gl]=process.argv.slice(2);
+const b=await chromium.launch({args:['--disable-gpu-watchdog','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-unsafe-webgpu','--use-webgpu-adapter=swiftshader','--enable-features=Vulkan','--use-vulkan=swiftshader']}),p=await b.newPage({viewport:{width:1915,height:823}});let dead='',last='',t0=Date.now();
+p.on('crash',()=>{dead='CRASH (sad face) at '+last;});p.on('console',m=>{if(m.text().startsWith('@@'))last=m.text().slice(2);else if(/rescue|Lost/i.test(m.text()))console.log(label,m.text().slice(0,120));});b.on('disconnected',()=>{dead||='BROWSER DIED at '+last;});
+await p.addInitScript(()=>addEventListener('DOMContentLoaded',()=>new MutationObserver(()=>console.log('@@'+document.getElementById('load').textContent+document.getElementById('bar').style.width)).observe(document.getElementById('go'),{subtree:true,childList:true,attributes:true,characterData:true})));
+await p.goto(`http://localhost:${port}/?still${gl?'&gl':''}`).catch(()=>{});let ok=false;while(!dead&&!ok&&Date.now()-t0<95000){await new Promise(r=>setTimeout(r,500));ok=await Promise.race([p.evaluate('!!window.__ready').catch(()=>false),new Promise(r=>setTimeout(r,3000,false))]);}
+console.log(label,gl??'gpu',dead||(ok?'READY':'timeout at '+last),((Date.now()-t0)/1000|0)+'s');process.exit();
