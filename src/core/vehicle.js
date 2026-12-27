@@ -55,7 +55,7 @@ function tick(c, i, world, dt) {
   f += a * dt; if (!i.gas && !i.brake && Math.abs(f) < .12) f = 0; if (!i.gas && !i.brake && V < .4) l = 0;
   // --- velocity stays put in the world while the body turns under it
   c.vx = s * f + k * l; c.vz = k * f - s * l; c.heading += c.yaw * dt; c.x += c.vx * dt; c.z += c.vz * dt;
-  const hit = world.collide?.(c); if (hit) bounce(c, hit);
+  const hit = world.collide?.(c); if (hit) bounce(c, hit); if (c.guide) unwedge(c, hit, i, dt);
   c.speed = Math.hypot(c.vx, c.vz); c.forward = c.vx * Math.sin(c.heading) + c.vz * Math.cos(c.heading); c.slip = c.speed > 2 && c.forward > 0 ? wrapAngle(c.heading - Math.atan2(c.vx, c.vz)) : 0; c.wheel = (c.wheel + c.forward * dt / .34) % 6.28318530718;
   // --- body on its springs
   const lat = c.drifting ? c.yaw * V * .55 : c.yaw * f; c.rollV += ((clamp(lat * .0058, -.085, .085) - c.roll) * 120 - c.rollV * 13) * dt; c.roll += c.rollV * dt; c.pitchV += ((clamp(-a * .0032, -.035, .05) - c.pitch) * 120 - c.pitchV * 12) * dt; c.pitch += c.pitchV * dt;
@@ -63,6 +63,15 @@ function tick(c, i, world, dt) {
   // --- gearbox for the ear and the dial
   const G = P.gears, v = Math.max(0, c.forward); let g = c.gear; if (v > G[g] * .97 && g < 6) g++; else if (g > 1 && v < G[g - 1] * .74) g--; c.pop = Math.max(0, c.pop - dt * 6); if (g !== c.gear) { if (g > c.gear && c.throttle > .7) c.pop = 1; c.shift = g > c.gear ? .13 : .05; c.gear = g; }
   c.rpm = damp(c.rpm, clamp(.14 + .84 * v / G[c.gear] + (c.drifting ? .18 * c.throttle : 0) + (v < 3 ? .35 * c.throttle : 0), .12, 1.02), c.shift > 0 ? 18 : 9, dt);
+}
+/** nose against a wall or a post with the throttle down: roll the nose round until the car can pull away. Never against another car. */
+function unwedge(c, h, i, dt) {
+  c.touch = h && !h.car ? .3 : Math.max(0, (c.touch ?? 0) - dt); const s = Math.sin(c.heading), k = Math.cos(c.heading);
+  if (!i.gas || i.brake || h?.car || (c.back ?? 0) <= 0 && Math.hypot(c.vx, c.vz) > 3.5) { c.wedge = c.back = 0; return; }
+  if (c.back > 0) { /* boxed into a corner: roll back a little, then try again */ c.back -= dt; c.vx = -s * 4.5; c.vz = -k * 4.5; c.heading += c.free * 1.2 * dt; return; }
+  if (!c.touch) { c.wedge = Math.max(0, (c.wedge ?? 0) - dt * .5); return; }
+  if (!c.wedge) { const side = h ? k * h.nx - s * h.nz : 1; c.free = Math.abs(i.steer) > .2 ? Math.sign(i.steer) : Math.sign(side) || 1; } c.wedge = (c.wedge ?? 0) + dt; if (c.wedge < .12) return;
+  if (c.wedge > 1.4) { c.wedge = .1; c.back = .7; return; } c.heading += c.free * 1.9 * dt; if (h) { const out = Math.min(2.2, c.wedge * 2.5); c.x += h.nx * out * dt; c.z += h.nz * out * dt; }
 }
 function bounce(c, h) {
   c.x += h.nx * h.depth; c.z += h.nz * h.depth; const rx = c.vx - (h.vx ?? 0), rz = c.vz - (h.vz ?? 0), into = rx * h.nx + rz * h.nz; if (into >= 0) return;
