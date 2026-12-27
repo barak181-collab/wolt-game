@@ -8,7 +8,7 @@ All from Sketchfab, all listed there as [CC BY 4.0](https://creativecommons.org/
 |---|---|---|
 | Toyota GT86 | [toyota gt 86](https://sketchfab.com/3d-models/toyota-gt-86-27aa106c5d2e4f248fdc8c351ce54554) | klikker228666 |
 | Honda S2000 | [Honda S2000](https://sketchfab.com/3d-models/honda-s2000-d9c29f53d41c42548673fd54650d22ca) | LePoint_BAT |
-| Nissan 370Z | [Nissan 370z](https://sketchfab.com/3d-models/nissan-370z-ccacfebd01744d318deb776f48133c24) (wheels from Car Concept) | Kajb |
+| Nissan 370Z | [Nissan 370z](https://sketchfab.com/3d-models/nissan-370z-ccacfebd01744d318deb776f48133c24) | Kajb |
 | BMW M4 | [Bmw-m4](https://sketchfab.com/3d-models/bmw-m4-f0573c2e219f4b37b0df10f23c3f2e82) | lukas.ohmer |
 | Traffic: hatchback | [Modern Hatchback - Low Poly model](https://sketchfab.com/3d-models/modern-hatchback-low-poly-model-055ff8a21b8d4d279debca089e2fafcd) | Daniel Zhabotinsky |
 | Traffic: SUV | [Generic SUV - Low poly model](https://sketchfab.com/3d-models/generic-suv-low-poly-model-2866efdfa943484391ef8313768e074d) | Daniel Zhabotinsky |
@@ -19,7 +19,7 @@ Changes: scaled to the real size, hidden parts removed, faces repaired, simplifi
 
 The licence is the one each uploader chose. Whether every uploader made the model from scratch could not be verified, least of all for the BMW M4 and the Nissan 370Z. Replace these models with licensed ones before any commercial use. Car names and badges are trademarks of their owners, who have no connection to this game.
 
-Police car, and the wheels of the 370Z: "Car Concept", © 2024 Darmstadt Graphics Group GmbH, model and textures by Eric Chadwick, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept). Based on a public-domain model by Unity Fan. Changes: meshes merged and simplified, all textures and logos removed, new materials.
+Police car: "Car Concept", © 2024 Darmstadt Graphics Group GmbH, model and textures by Eric Chadwick, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept). Based on a public-domain model by Unity Fan. Changes: meshes merged and simplified, all textures and logos removed, new materials.
 
 ## Poly Haven, CC0
 
