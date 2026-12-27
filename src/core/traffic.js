@@ -1,6 +1,6 @@
 // Night traffic around the player. Cars are recycled from a fixed pool, never allocated while driving.
 import { createRng } from './rng.js'; import { sample } from './nav.js'; import { wrapAngle } from './geometry.js';
-export const FLEET = [{ d: 4.4, w: 1.84 }, { d: 4.7, w: 1.88 }, { d: 4.6, w: 1.96 }, { d: 5.5, w: 2.1 }];
+export const FLEET = [{ d: 4.05, w: 1.81 }, { d: 4.62, w: 1.79 }, { d: 4.34, w: 1.82 }, { d: 5.6, w: 1.96 }];
 export function createTraffic(city, nav, { count = 38, seed = 5 } = {}) {
   const r = createRng(seed), pool = Array.from({ length: count }, (_, id) => ({ id, live: false, x: 0, z: 0, heading: 0, vx: 0, vz: 0, speed: 0, w: 1.86, d: 4.5, model: 0, paint: 0, s: 0, seg: null, next: null, brake: 0, blink: 0, wheel: 0, wreck: 0, spin: 0, cruise: 13 })); let time = 0;
   const release = c => { if (c.seg) c.seg.cars.splice(c.seg.cars.indexOf(c), 1); c.seg = null; c.live = false; c.x = 1e5; };

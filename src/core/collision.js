@@ -8,7 +8,7 @@ export function createCollision(city) {
   for (const p of city.parked) addBox({ x: p.x, z: p.z, heading: p.heading, w: 1.86, d: 4.4, parked: p });
   for (const p of city.props) if (p.kind === 'container') addBox({ x: p.x, z: p.z, heading: p.heading, w: 2.44, d: 6.06 }); else posts.insert(p.x - 2, p.z - 2, p.x + 2, p.z + 2, p);
   for (const b of city.blocks) { const x = b.outline.map(p => p[0]), z = b.outline.map(p => p[1]); blocks.insert(Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z), b); }
-  const R = SPEC.width / 2, reach = SPEC.length / 2 - R, smashed = [];
+  const smashed = [];
   const probe = (x, z, r, test) => {
     let best = null; const take = (depth, nx, nz) => { if (depth > 0 && (!best || depth > best.depth)) best = { depth, nx, nz }; };
     for (const b of solids.at(x, z)) { const d = boxDistance(b, x, z); take(r - d.dist, d.nx, d.nz); }
@@ -21,7 +21,7 @@ export function createCollision(city) {
     smashed, surface, probe, isRoad: (x, z) => surface(x, z) === 1,
     /** three circles along the car; the deepest contact wins */
     collide(c, others = null) {
-      let best = null; const s = Math.sin(c.heading), k = Math.cos(c.heading), smash = p => { if (c.speed > 3) { p.down = true; smashed.push({ prop: p, vx: c.vx, vz: c.vz }); c.vx *= .985; c.vz *= .985; } };
+      let best = null; const R = (c.w ?? SPEC.width) / 2, reach = (c.d ?? SPEC.length) / 2 - R, s = Math.sin(c.heading), k = Math.cos(c.heading), smash = p => { if (c.speed > 3) { p.down = true; smashed.push({ prop: p, vx: c.vx, vz: c.vz }); c.vx *= .985; c.vz *= .985; } };
       for (const o of [-reach, 0, reach]) { const x = c.x + s * o, z = c.z + k * o, h = probe(x, z, R, smash); if (h && (!best || h.depth > best.depth)) best = h;
         for (const q of others ?? []) { if (q === c || Math.abs(q.x - c.x) > 9 || Math.abs(q.z - c.z) > 9) continue; const d = boxDistance({ x: q.x, z: q.z, heading: q.heading, w: q.w ?? SPEC.width, d: q.d ?? SPEC.length }, x, z), depth = R - d.dist; if (depth > 0 && (!best || depth > best.depth)) best = { depth, nx: d.nx, nz: d.nz, vx: q.vx ?? 0, vz: q.vz ?? 0, car: q }; } }
       return best;
