@@ -1,0 +1,4 @@
+// Keeps the player's own song in this browser, so it is there next time. Nothing is uploaded.
+const db = () => new Promise((ok, no) => { const r = indexedDB.open('am', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const run = async (mode, f) => { try { const d = await db(); return await new Promise((ok, no) => { const t = d.transaction('s', mode), r = f(t.objectStore('s')); t.oncomplete = () => { d.close(); ok(r.result ?? true); }; t.onerror = t.onabort = () => { d.close(); no(t.error); }; }); } catch { return null; } };
+export const songs = { get: async () => { const s = await run('readonly', o => o.get('song')); return s?.data ? s : null; }, put: s => run('readwrite', o => s ? o.put(s, 'song') : o.delete('song')) };

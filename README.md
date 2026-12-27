@@ -9,6 +9,7 @@ npm test         # physics, city rules, traffic, police, events
 npm run build    # static files in dist/
 node tools/shots.mjs shots            # screenshots of every scene
 node tools/play.mjs --part=live       # real key presses in a browser (also: events, tiers)
+node tools/black.mjs                  # no shown frame may be black while the resolution adapts
 node tools/nan.mjs                    # looks for broken pixels in the HDR buffer
 ```
 
