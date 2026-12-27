@@ -1,7 +1,10 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { LEVELS, createGovernor } from '../src/core/governor.js'; import { generateCity } from '../src/core/city.js'; import { createCollision } from '../src/core/collision.js'; import { createCar, stepCar } from '../src/core/vehicle.js';
 const run = (g, cost, seconds) => { let t = 0, n = 0; while (t < seconds * 1000) { const ms = Math.max(16.7, cost(LEVELS[g.level])); t += ms; if (g.frame(ms)) n++; } return n; };
-test('a slow machine is smoothed out within four seconds', () => { const g = createGovernor(); run(g, l => 70 * l.scale ** 2 * (l.mirror === false ? .6 : 1), 4); assert.ok(70 * LEVELS[g.level].scale ** 2 * (LEVELS[g.level].mirror === false ? .6 : 1) < 21, `level ${g.level}`); });
+const load = (ms, l) => ms * (.25 + .5 * l.scale ** 2) * (l.mirror === false ? .6 : 1) * (l.detail ?? 1) ** .5 / .75;
+test('a slow machine is smoothed out within four seconds', () => { const g = createGovernor(); run(g, l => load(48, l), 4); assert.ok(load(48, LEVELS[g.level]) < 21, `level ${g.level}`); });
+test('a picture that gets no faster for being poorer is given back in full', () => { const g = createGovernor(); run(g, () => 33.3, 12); assert.equal(g.level, 0); assert.ok(g.locked); });
+test('the picture is never drawn under six tenths of its size', () => { for (const l of LEVELS) assert.ok(l.scale >= .6); });
 test('a fast machine keeps every effect, and one hitch or a hidden tab changes nothing', () => { const g = createGovernor(); let n = 0; run(g, () => ++n % 90 ? 16.7 : 180, 40); g.frame(9000); assert.equal(g.level, 0); });
 test('the picture does not keep switching back and forth', () => { const g = createGovernor(); run(g, l => 24 * l.scale ** 2, 5); assert.ok(run(g, l => 24 * l.scale ** 2, 240) <= 3); });
 const city = generateCity(2015), col = createCollision(city);
