@@ -8,12 +8,12 @@ export const TIERS = ['רחוב', 'מתקדם', 'עלית', 'אגדה'];
 export const levelOf = rep => 1 + Math.floor(Math.sqrt(rep / 900));
 
 export function createCareer(saved = {}) {
-  const c = { rep: Object.assign(Object.fromEntries(REP.map(k => [k, 0])), saved.rep), cash: saved.cash ?? 2500, car: CARS[saved.car] ? saved.car : DEFAULT_CAR, cars: {}, best: { ...saved.best }, tier: { ...saved.tier }, traps: { ...saved.traps } };
+  const c = { rep: Object.assign(Object.fromEntries(REP.map(k => [k, 0])), saved.rep), cash: saved.cash ?? 2500, car: CARS[saved.car] ? saved.car : DEFAULT_CAR, cars: {}, best: { ...saved.best }, tier: { ...saved.tier }, traps: { ...saved.traps }, duels: Math.max(0, saved.duels | 0) };
   // saves from before there were four cars held one set of parts and one look: they go to the first car
   for (const id of CAR_IDS) { const old = saved.cars?.[id] ?? (id === DEFAULT_CAR && !saved.cars ? saved : {}); c.cars[id] = { parts: Object.assign({ engine: 0, tires: 0, nitro: 0 }, old.parts), look: Object.assign({ paint: CARS[id].paint, wrap: 0, glow: 0, setup: .65 }, old.look) }; }
   Object.defineProperties(c, { total: { get: () => REP.reduce((s, k) => s + c.rep[k], 0) }, level: { get: () => levelOf(c.total) }, parts: { get: () => c.cars[c.car].parts }, look: { get: () => c.cars[c.car].look }, spec: { get: () => CARS[c.car] } });
   return Object.assign(c, { award(k, n) { c.rep[k] += Math.round(n); },
-    buy(part) { const cost = PARTS[part].cost[c.parts[part]]; if (cost === undefined || c.cash < cost) return false; c.cash -= cost; c.parts[part]++; c.award('build', 250); return true; }, save: () => JSON.parse(JSON.stringify({ rep: c.rep, cash: c.cash, car: c.car, cars: c.cars, best: c.best, tier: c.tier, traps: c.traps })) });
+    buy(part) { const cost = PARTS[part].cost[c.parts[part]]; if (cost === undefined || c.cash < cost) return false; c.cash -= cost; c.parts[part]++; c.award('build', 250); return true; }, save: () => JSON.parse(JSON.stringify({ rep: c.rep, cash: c.cash, car: c.car, cars: c.cars, best: c.best, tier: c.tier, traps: c.traps, duels: c.duels })) });
 }
 
 /** Turns driving into points. A combo banks when the driver settles down and is lost in a crash. */

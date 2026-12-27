@@ -1,6 +1,8 @@
 // A driver for rivals and patrol cars: pure pursuit on a line, braking for what the line does next.
-import { clamp, wrapAngle } from './geometry.js'; import { sample } from './nav.js';
+import { clamp, wrapAngle } from './geometry.js'; import { polyline, sample } from './nav.js';
 export const nearestOn = (line, x, z, from = 0, span = 60) => { let best = from, bd = 1e9; for (let s = Math.max(0, from - 8); s <= Math.min(line.length, from + span); s += 3) { const [a, b] = sample(line, s), d = Math.hypot(a - x, b - z); if (d < bd) { bd = d; best = s; } } return [best, bd]; };
+/** the way by road from a car to a moving target */
+export function pursuitLine(city, nav, c, me) { const a = nav.project(c.x, c.z), b = nav.project(me.x + me.vx * .8, me.z + me.vz * .8); if (!a || !b) return null; const n = city.nodes, d = id => Math.hypot(n[id].x - c.x, n[id].z - c.z), A = Math.cos(a.heading - Math.atan2(me.x - c.x, me.z - c.z)) > 0 ? a.edge.b : a.edge.a, B = d(b.edge.a) < d(b.edge.b) ? b.edge.a : b.edge.b, ids = a.edge === b.edge ? null : nav.route(A, B); return polyline([[c.x, c.z], ...(ids ? ids.map(i => [n[i].x, n[i].z]) : []), [me.x, me.z]]); }
 export function followLine(d, car, input, dt, { pace = 1, others = [], limit = 70 } = {}) {
   const [s, off] = nearestOn(d.line, car.x, car.z, d.s ?? 0); d.s = s; d.off = off; const V = car.speed, look = 7 + V * .42, [tx0, tz0, th] = sample(d.line, Math.min(d.line.length, s + look)); let side = 0;
   // go round whatever is slower ahead
