@@ -39,6 +39,11 @@
 </section>
 <section id="pause" role="dialog" aria-label="הפסקה" hidden><h2>הפסקת סיגריה</h2><p>המשמרת עצרה. האוכל לא מתקרר.</p><button id="resume">להמשיך לרכוב</button><button id="quit" class="ghost">לסיים משמרת ולקבל תלוש</button><button id="sound" class="ghost">להשתיק</button></section>
 <section id="slip" role="dialog" aria-label="תלוש שכר" hidden><article></article><button id="again">עוד משמרת</button></section>
+<script>
+  // speaks up when the game's own script never arrives
+  function late() { if (window.__boot) return; var f = document.getElementById('fail'), g = document.getElementById('go'); f.hidden = false; f.textContent = 'המשחק לא הגיע מהשרת. בדקו את החיבור ורעננו את הדף.'; g.hidden = true; }
+  addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') late(); }, true); setTimeout(late, 30000);
+</script>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

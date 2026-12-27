@@ -34,6 +34,16 @@ function wetMaterial(mirror, { albedo, nrm, rough, wet, puddle, reflGain = 1.3 }
   return m;
 }
 
+/** the point where a kerb that starts at i stops being one straight run of one colour; the stones are drawn by the shader */
+export function straight(r, i) {
+  const n = r.k.length, X = k => r.p[(k % n) * 2], Z = k => r.p[(k % n) * 2 + 1], long = k => Math.hypot(X(k + 1) - X(k), Z(k + 1) - Z(k)); let j = i + 1; if (long(i) > 300 || long(i) < 1) return j;
+  for (; j < n && j - i < 24 && r.k[j] === r.k[i]; j++) {
+    const l = long(j); if (l > 300 || l < 1) break; const dx = X(j + 1) - X(i), dz = Z(j + 1) - Z(i), D = Math.hypot(dx, dz), a = i * 2, b = ((j + 1) % n) * 2; if (D > 2400 || D < 1 || r.n[a] * r.n[b] + r.n[a + 1] * r.n[b + 1] < .9995) break;
+    let off = 0; for (let k = i + 1; k <= j; k++) off = Math.max(off, Math.abs((X(k) - X(i)) * dz - (Z(k) - Z(i)) * dx) / D); if (off > 1.5) break;   // centimetres
+  }
+  return j;
+}
+
 export function buildGround(map, sets, mirror) {
   const group = new THREE.Group(); group.name = 'ground';
   const P = positionWorld, X = vec3(1, 0, 0), Z = vec3(0, 0, 1), Y = vec3(0, 1, 0);
@@ -97,8 +107,8 @@ export function buildGround(map, sets, mirror) {
   const kerb = new Map(), kk = k => { let a = kerb.get(k); if (!a) kerb.set(k, a = { p: [], n: [], c: [], i: [] }); return a; };
   for (const r of map.curbs) {
     const n = r.k.length; let run = 0;
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n, ax = r.p[i * 2] / 100, az = r.p[i * 2 + 1] / 100, bx = r.p[j * 2] / 100, bz = r.p[j * 2 + 1] / 100, L = Math.hypot(bx - ax, bz - az); if (L > 3 || L < .01) continue;
+    for (let i = 0, next; i < n; i = next) {
+      next = straight(r, i); const j = next % n, ax = r.p[i * 2] / 100, az = r.p[i * 2 + 1] / 100, bx = r.p[j * 2] / 100, bz = r.p[j * 2 + 1] / 100, L = Math.hypot(bx - ax, bz - az); if (next === i + 1 && L > 3 || L < .01) continue;
       const nx = r.n[i * 2], nz = r.n[i * 2 + 1], mx = r.n[j * 2], mz = r.n[j * 2 + 1], o = kk(`${Math.floor(ax / map.tile)},${Math.floor(az / map.tile)}`), b = o.p.length / 3, h = .155, w = .17, s = .03;
       const ring = [[0, 0, 1, 0], [0, h - s, 1, .2], [s, h, .5, 1], [w, h, 0, 1]];
       for (const [x, z, u, v, d] of [[ax, az, nx, nz, run], [bx, bz, mx, mz, run + L]]) for (const [a, y, s1, s2] of ring) { o.p.push(x - u * a, y, z - v * a); const l = Math.hypot(s1, s2); o.n.push(u * s1 / l, s2 / l, v * s1 / l); o.c.push(d, r.k[i], y + a); }
@@ -112,5 +122,6 @@ export function buildGround(map, sets, mirror) {
   const isB = step(.5, kind).mul(step(kind, 1.5)), isR = step(1.5, kind).mul(step(kind, 2.5)), col = mix(vec3(.72, .72, .70), mix(vec3(.035, .13, .42), vec3(.48, .035, .03), isR), alt);
   const mk = lit({ color: mix(stone.mul(.85), col, isB.add(isR).mul(worn).mul(.9)).mul(joint.mul(.6).add(.4)), rough: .32, spec: true, env: .5 });
   for (const [k, o] of kerb) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3)); g.setAttribute('kerb', new THREE.Float32BufferAttribute(o.c, 3)); g.setIndex(o.i); add(k, g, mk, 'kerb'); }
-  return { group, update(x, z) { for (const t of group.children) { const d = Math.max(Math.abs(t.userData.c[0] - x), Math.abs(t.userData.c[1] - z)); t.visible = d < 430; for (const m of t.children) if (m.name === 'kerb' || m.name === 'yard') m.visible = d < 260; } } };
+  kerb.clear(); byTile.clear();                         // the closure below would keep these big arrays alive
+  return { group, update(x, z) { for (const t of group.children) { const d = Math.max(Math.abs(t.userData.c[0] - x), Math.abs(t.userData.c[1] - z)); t.visible = d < 430; if (d > 620 && t.userData.on) { t.userData.on = false; for (const m of t.children) m.geometry.dispose(); } else if (t.visible) t.userData.on = true; for (const m of t.children) if (m.name === 'kerb' || m.name === 'yard') m.visible = d < 260; } } };
 }

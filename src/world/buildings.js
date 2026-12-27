@@ -276,7 +276,7 @@ function detailAtlas() {                                  // AC grille in the lo
 
 export { emit as _emit, Buf as _Buf, WALL, WIN, DET, SIGN };
 export async function buildBuildings(map, shopInfo, sets, signTex, leafTex) {
-  const interiors = await loadTexture('data/interiors.webp', true, false); interiors.wrapT = THREE.ClampToEdgeWrapping; interiors.rows = interiors.image.height / 512;
+  const interiors = await loadTexture('data/interiors.webp', true, false); interiors.wrapT = THREE.ClampToEdgeWrapping; interiors.rows = interiors.image.height / interiors.image.width * 2;
   const S = { w: [], k: [], lit: [], pos: [], info: shopInfo, rgb: shopInfo.map(s => new THREE.Color(s.color).toArray()) };
   for (let i = 0; i < map.shops.length; i += 7) { S.w.push(map.shops[i + 4] / 100); S.k.push(map.shops[i + 5]); S.lit.push(map.shops[i + 6]); S.pos.push([map.shops[i] / 100, map.shops[i + 1] / 100, map.shops[i + 2], map.shops[i + 3]]); }
   const list = parse(map), mats = materials(sets, interiors, signTex, leafTex), tiles = new Map(), group = new THREE.Group(); group.name = 'buildings';

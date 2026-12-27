@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { Fn, clamp, dot, float, max, mix, mx_fractal_noise_float, normalize, positionLocal, positionWorldDirection, cameraPosition, positionWorld, rangeFogFactor, fog, vec2, vec3, densityFogFactor, uniform } from 'three/tsl';
-import { LAMP_Y, NLAMPS, U, WetMirror, lightTex, loadSets, loadTexture, smoothstep } from './env.js';
+import { LAMP_Y, NLAMPS, U, WetMirror, halveTextures, lightTex, loadSets, loadTexture, smoothstep } from './env.js';
 import { get, loadBinary } from './binary.js';
 import { createTouch, isPhone } from './game/touch.js';
+import { diedLastTime, isBlack, isLight, rescue, stop, watch } from './rescue.js';
 import { buildSigns } from './world/signs.js';
 import { buildGround } from './world/ground.js';
 import { buildBuildings } from './world/buildings.js';
@@ -28,7 +29,7 @@ import { buildWake } from './world/wake.js';
 import { buildMarker } from './world/marker.js';
 
 const Q = { low: { dpr: .75, msaa: 0, ao: false, haze: 7, mirror: .35 }, medium: { dpr: 1, msaa: 4, ao: true, haze: 10, mirror: .5 }, high: { dpr: 1.5, msaa: 4, ao: true, haze: 16, mirror: .6 } };
-const arg = new URLSearchParams(location.search), level = Q[arg.get('q')] ?? Q[location.hash.slice(1)] ?? (isPhone() ? Q.low : Q.medium), q = { ...level, still: arg.has('still') };
+const arg = new URLSearchParams(location.search), lite = isLight() || diedLastTime(), level = lite ? Q.low : Q[arg.get('q')] ?? Q[location.hash.slice(1)] ?? (isPhone() ? Q.low : Q.medium), q = { ...level, still: arg.has('still') };
 const $ = id => document.getElementById(id), progress = (v, t) => { $('bar').style.width = `${v * 100}%`; if (t) $('load').textContent = t; };
 
 function sky() {
@@ -42,8 +43,8 @@ function sky() {
 }
 
 async function boot() {
-  const renderer = new THREE.WebGPURenderer({ canvas: $('view'), antialias: false, forceWebGL: arg.has('gl'), powerPreference: 'high-performance' });
-  await renderer.init();
+  const renderer = new THREE.WebGPURenderer({ canvas: $('view'), antialias: false, forceWebGL: arg.has('gl') || lite, powerPreference: 'high-performance' });
+  watch(); halveTextures(level === Q.low); renderer.onDeviceLost = i => rescue(`graphics lost: ${i?.message ?? i?.reason ?? ''}`, broken); await renderer.init();
   renderer.toneMapping = THREE.NoToneMapping; renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * q.dpr); renderer.setSize(innerWidth, innerHeight, false); renderer.info.autoReset = false;
   progress(.08); const json = u => get(u).then(r => r.json());
   const [map0, bin, shops, sets, light] = await Promise.all([json('data/map.json'), loadBinary('data/ground'), json('data/shops.json'), loadSets(['asphalt', 'pavers', 'plaster', 'concrete', 'grass', 'bark', 'shutter', 'sand']), loadTexture('data/light.webp', false, false)]);
@@ -167,8 +168,10 @@ async function boot() {
   api = window.__game = { s, rider, world, map, graph, traffic, session: J, places, law, pilot, film, audio, actors, renderer, camera, scene, post, props, city, mirror, U, input, frame, play, reset, capture, down, auto: false, setCine, setMode, live: v => { q.live = v; }, get mode() { return mode; }, backend: renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2', view: f => { free = f; first = true; }, cam: i => { camMode = i; first = true; }, settle() { while (city.update(camera.position.x, camera.position.z, 8)); }, stats: () => ({ calls: renderer.info.render.drawCalls, tris: renderer.info.render.triangles }) };
   // ?sparse: the game runs at full rate but only draws now and then, so it can be played through on a machine without a GPU
   if (arg.has('sparse')) { let last = performance.now(), drawn = 0; setInterval(() => { const now = performance.now(), dt = Math.min(.1, (now - last) / 1000), draw = api.draw || now - drawn > 15000; last = now; frame(dt, draw); if (draw) { api.draw = false; api.drawn = (api.drawn ?? 0) + 1; drawn = last = performance.now(); } }, 16); }
-  else if (!q.still) { const gov = createGovernor(), ratio = renderer.getPixelRatio(); let last = performance.now(); renderer.setAnimationLoop(now => { const ms = now - last, dt = Math.min(.25, ms / 1000); last = now; const k = arg.has('fixed') ? 0 : gov.tick(ms); if (k) { renderer.setPixelRatio(ratio * k); size(); } frame(dt); }); }
+  else if (!q.still) { let seen = 0; const gov = createGovernor(), ratio = renderer.getPixelRatio(); let last = performance.now(); renderer.setAnimationLoop(now => { const ms = now - last, dt = Math.min(.25, ms / 1000); last = now; const k = arg.has('fixed') ? 0 : gov.tick(ms); if (k) { renderer.setPixelRatio(ratio * k); size(); } frame(dt); if (++seen === 12 && isBlack($('view'))) rescue('black picture', broken); }); }
   return api;
 }
+/** last resort: say what happened and offer another try */
+function broken(why) { $('intro').classList.remove('off'); $('hud').hidden = true; $('go').hidden = true; $('fail').hidden = false; $('fail').textContent = 'כרטיס המסך או הזיכרון במכשיר הזה לא הצליחו להריץ את המשחק. סגרו כרטיסיות אחרות ונסו שוב, או פתחו במחשב.'; const b = document.createElement('button'); b.className = 'retry'; b.textContent = 'לנסות שוב'; b.onclick = () => location.reload(); $('fail').append(document.createElement('br'), b); window.__broken = why; }
 window.__boot = true;
-boot().then(() => { window.__ready = true; }, e => { console.error(e); $('fail').hidden = false; $('fail').textContent = e?.file ? 'המשחק לא נטען: חלק מהקבצים לא הגיעו. בדקו את החיבור ורעננו.' : 'המשחק לא נטען. צריך דפדפן עם WebGPU או WebGL2. נסו לרענן, או לפתוח ב-Chrome מעודכן.'; $('go').hidden = true; window.__error = String(e?.stack ?? e); });
+boot().then(() => { window.__ready = true; }, e => { console.error(e); if (!e?.file && !isLight()) return rescue(String(e), broken); stop(); $('fail').hidden = false; $('fail').textContent = e?.file ? 'המשחק לא נטען: חלק מהקבצים לא הגיעו. בדקו את החיבור ורעננו.' : 'המשחק לא נטען. צריך דפדפן עם WebGPU או WebGL2. נסו לרענן, או לפתוח ב-Chrome מעודכן.'; $('go').hidden = true; window.__error = String(e?.stack ?? e); });

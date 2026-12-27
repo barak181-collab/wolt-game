@@ -97,7 +97,11 @@ export class WetMirror {
 
 // ------------------------------------------------------------------ PBR texture sets
 const T = new THREE.TextureLoader();
-const load = (url, srgb, flip = true) => new Promise((ok, no) => T.load(url, t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.flipY = flip; if (srgb) t.colorSpace = THREE.SRGBColorSpace; ok(t); }, undefined, no));
+let small = false;
+/** phones: every picture is loaded at half size, a quarter of the memory */
+export const halveTextures = v => { small = v; };
+const half = im => { const c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); return c; };
+const load = (url, srgb, flip = true) => new Promise((ok, no) => T.load(url, t => { if (small) t.image = half(t.image); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = small ? 4 : 8; t.flipY = flip; if (srgb) t.colorSpace = THREE.SRGBColorSpace; ok(t); }, undefined, () => no(Object.assign(Error(url), { file: url }))));
 export const loadTexture = load;
 export async function loadSets(names) {
   const man = await fetch('textures/manifest.json').then(r => r.ok ? r.json() : {}).catch(() => ({})), out = {};
