@@ -1,5 +1,5 @@
 // cap.mjs <port> <label> [gl]: does the page survive under the memory cap of the group this was started in?
-import { chromium } from 'playwright'; const [port,label,gl]=process.argv.slice(2);
+import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright'); const [port,label,gl]=process.argv.slice(2);
 const b=await chromium.launch({args:['--disable-gpu-watchdog','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--enable-unsafe-webgpu','--use-webgpu-adapter=swiftshader','--enable-features=Vulkan','--use-vulkan=swiftshader']}),p=await b.newPage({viewport:{width:1915,height:823}});let dead='',last='',t0=Date.now();
 p.on('crash',()=>{dead='CRASH (sad face) at '+last;});p.on('console',m=>{if(m.text().startsWith('@@'))last=m.text().slice(2);else if(/rescue|Lost/i.test(m.text()))console.log(label,m.text().slice(0,120));});b.on('disconnected',()=>{dead||='BROWSER DIED at '+last;});
 await p.addInitScript(()=>addEventListener('DOMContentLoaded',()=>new MutationObserver(()=>console.log('@@'+document.getElementById('load').textContent+document.getElementById('bar').style.width)).observe(document.getElementById('go'),{subtree:true,childList:true,attributes:true,characterData:true})));
