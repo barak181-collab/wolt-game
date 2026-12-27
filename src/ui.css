@@ -93,3 +93,4 @@ body.touch:has(#door:not([hidden])) #pads > button { visibility: hidden; }
 /* small screens show one message, but at the door the ones holding a code matter most */
 @media (max-width: 760px), (max-height: 480px) and (orientation: landscape) { body:has(#door:not([hidden])) #chat li { display: none; } body:has(#door:not([hidden])) #chat li[data-code="1"] { display: list-item; } }
 #fail .retry { margin-top: 12px; padding: 12px 24px; border: 0; border-radius: 10px; background: var(--lamp); color: var(--ink); font: 900 18px Rubik, sans-serif; cursor: pointer; }
+#intro #diag { font-size: 14px; opacity: .75; margin: 0; }

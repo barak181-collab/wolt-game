@@ -1,5 +1,6 @@
 // Shared night lighting. Hundreds of street lamps and shop windows are baked into one top-down light map
 // (tools/build_map.py); every material reads it through `irradiance`, so light count costs nothing at runtime.
+import { get } from './binary.js';
 import * as THREE from 'three/webgpu';
 import {
   Fn, Loop, abs, attribute, cameraPosition, cameraViewMatrix, clamp, dot, exp, float, fract, max, mix, mx_noise_float, normalWorld, normalMap, positionWorld,
@@ -81,8 +82,9 @@ export class WetMirror {
     this.rt = new THREE.RenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 0 });
     this.tex = texture(this.rt.texture); this.cam = null; this._v = new THREE.Vector2();
   }
-  render(renderer, scene, camera) {
-    if (!this.enabled) return;
+  render(renderer, scene, camera) { if (!this.enabled) return; const c = this.aim(renderer, camera); renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(null); }
+  /** sizes the picture and points the mirrored camera */
+  aim(renderer, camera) {
     renderer.getDrawingBufferSize(this._v);
     const w = Math.max(4, this._v.x * this.scale | 0), h = Math.max(4, this._v.y * this.scale | 0);
     if (this.rt.width !== w || this.rt.height !== h) this.rt.setSize(w, h);
@@ -90,21 +92,29 @@ export class WetMirror {
     // exact reflection of the view, roll included; the right axis is negated to stay right-handed, which `screenUV.flipX()` undoes when sampling
     camera.updateMatrixWorld(); const m = camera.matrixWorld.elements, e = c.matrixWorld.elements; for (let i = 0; i < 16; i++) e[i] = m[i] * (i % 4 === 1 ? -1 : 1) * (i < 3 ? -1 : 1);
     c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false; c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.near = camera.near; c.far = 320; c.fov = camera.fov; c.aspect = camera.aspect;
-    if (camera.view?.enabled) { const v = camera.view; c.setViewOffset(v.fullWidth, v.fullHeight, -v.offsetX, v.offsetY, v.width, v.height); } else c.clearViewOffset(); c.updateProjectionMatrix();
-    renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(null);
+    if (camera.view?.enabled) { const v = camera.view; c.setViewOffset(v.fullWidth, v.fullHeight, -v.offsetX, v.offsetY, v.width, v.height); } else c.clearViewOffset(); c.updateProjectionMatrix(); return c;
   }
 }
 
 // ------------------------------------------------------------------ PBR texture sets
 const T = new THREE.TextureLoader();
+/** every loaded picture, so that they can go to the graphics card one by one instead of all in one frozen moment */
+export const pictures = [];
 let small = false;
 /** phones: every picture is loaded at half size, a quarter of the memory */
 export const halveTextures = v => { small = v; };
 const half = im => { const c = document.createElement('canvas'); c.width = im.width >> 1; c.height = im.height >> 1; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); return c; };
-const load = (url, srgb, flip = true) => new Promise((ok, no) => T.load(url, t => { if (small) t.image = half(t.image); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = small ? 4 : 8; t.flipY = flip; if (srgb) t.colorSpace = THREE.SRGBColorSpace; ok(t); }, undefined, () => no(Object.assign(Error(url), { file: url }))));
+/** An <img> cannot time out, and a second <img> of the same address only joins the first. So a slow or refused one gets a rival that is fetched, and whichever arrives first wins. */
+const picture = (url, flip) => new Promise((ok, no) => {
+  let rival = false; const end = f => { clearTimeout(slow); f(); };
+  const fetched = async () => { const b = await (await get(url, { fresh: true })).blob(); return new THREE.Texture(await createImageBitmap(b, { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })); };
+  const send = () => { if (rival) return; rival = true; fetched().then(t => { t.userData.turned = t.needsUpdate = true; end(() => ok(t)); }, e => end(() => no(e))); }, slow = setTimeout(send, 20000);
+  T.load(url, t => end(() => ok(t)), undefined, send);
+});
+const load = async (url, srgb, flip = true) => { const t = await picture(url, flip); if (small) t.image = half(t.image); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = small ? 4 : 8; t.flipY = flip && !t.userData.turned; if (srgb) t.colorSpace = THREE.SRGBColorSpace; pictures.push(t); return t; };
 export const loadTexture = load;
 export async function loadSets(names) {
-  const man = await fetch('textures/manifest.json').then(r => r.ok ? r.json() : {}).catch(() => ({})), out = {};
+  const man = await get('textures/manifest.json').then(r => r.json()).catch(() => ({})), out = {};
   await Promise.all(names.map(async n => {
     if (man[n]) { const [d, r, a] = await Promise.all([load(`textures/${n}_diff.webp`, true), load(`textures/${n}_nor.webp`), load(`textures/${n}_arm.webp`)]); out[n] = { diff: d, nor: r, arm: a, size: man[n].size }; }
     else out[n] = synth(n);

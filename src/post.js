@@ -30,5 +30,7 @@ export function buildPost(renderer, scene, camera, q) {
   const o = renderOutput(vec4(c.mul(exposure), 1), THREE.ACESFilmicToneMapping, THREE.SRGBColorSpace);
   const vg = smoothstep(1.15, .35, screenUV.sub(.5).mul(vec2(1.05, 1)).length().mul(1.25)), gr = fract(sin(dot(screenCoordinate.xy.add(seed.mul(17)), vec2(12.9898, 78.233))).mul(43758.5453)).sub(.5).mul(.022);
   pipe.outputColorTransform = false; pipe.outputNode = vec4(o.rgb.mul(vg.mul(.5).add(.5)).add(gr), 1);
-  return { pipe, haze: dens, exposure, bloom: bl, render() { eye.value.setFromMatrixPosition(camera.matrixWorld); seed.value = q.still ? 0 : (seed.value + 5.588) % 64; pipe.render(); } };
+  /** the scene pass, compiled in the background into the very target it will draw to */
+  const compile = step => { const real = renderer.compileAsync; renderer.compileAsync = (s, c) => real.call(renderer, s, c, null, step); try { return sp.compileAsync(renderer); } finally { renderer.compileAsync = real; } };
+  return { pipe, compile, haze: dens, exposure, bloom: bl, render() { eye.value.setFromMatrixPosition(camera.matrixWorld); seed.value = q.still ? 0 : (seed.value + 5.588) % 64; pipe.render(); } };
 }

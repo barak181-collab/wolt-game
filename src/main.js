@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { Fn, clamp, dot, float, max, mix, mx_fractal_noise_float, normalize, positionLocal, positionWorldDirection, cameraPosition, positionWorld, rangeFogFactor, fog, vec2, vec3, densityFogFactor, uniform } from 'three/tsl';
-import { LAMP_Y, NLAMPS, U, WetMirror, halveTextures, lightTex, loadSets, loadTexture, smoothstep } from './env.js';
-import { get, loadBinary } from './binary.js';
+import { LAMP_Y, NLAMPS, U, WetMirror, halveTextures, lightTex, loadSets, loadTexture, pictures, smoothstep } from './env.js';
+import { get, loadBinary, net } from './binary.js';
 import { createTouch, isPhone } from './game/touch.js';
+import { warm } from './warm.js';
 import { diedLastTime, isBlack, isLight, rescue, stop, watch } from './rescue.js';
 import { buildSigns } from './world/signs.js';
 import { buildGround } from './world/ground.js';
@@ -29,7 +30,7 @@ import { buildWake } from './world/wake.js';
 import { buildMarker } from './world/marker.js';
 
 const Q = { low: { dpr: .75, msaa: 0, ao: false, haze: 7, mirror: .35 }, medium: { dpr: 1, msaa: 4, ao: true, haze: 10, mirror: .5 }, high: { dpr: 1.5, msaa: 4, ao: true, haze: 16, mirror: .6 } };
-const arg = new URLSearchParams(location.search), lite = isLight() || diedLastTime(), level = lite ? Q.low : Q[arg.get('q')] ?? Q[location.hash.slice(1)] ?? (isPhone() ? Q.low : Q.medium), q = { ...level, still: arg.has('still') };
+const arg = new URLSearchParams(location.search), rescued = isLight(), lite = rescued || diedLastTime(), level = lite ? Q.low : Q[arg.get('q')] ?? Q[location.hash.slice(1)] ?? (isPhone() ? Q.low : Q.medium), q = { ...level, still: arg.has('still') };
 const $ = id => document.getElementById(id), progress = (v, t) => { $('bar').style.width = `${v * 100}%`; if (t) $('load').textContent = t; };
 
 function sky() {
@@ -42,29 +43,34 @@ function sky() {
   const s = new THREE.Mesh(new THREE.SphereGeometry(560, 32, 20), m); s.frustumCulled = false; s.renderOrder = -9; return s;
 }
 
+// after twenty seconds a small line says what the page is busy with, so that a stuck game can be reported in one screenshot
+const busy = { api: '…' }, breathe = () => new Promise(r => setTimeout(r, 0));
+const clock0 = setInterval(() => { if (window.__ready || window.__error || window.__broken) { $('diag').hidden = true; return clearInterval(clock0); } const t = performance.now() / 1000 | 0; if (t < 20) return; $('diag').hidden = false; $('diag').textContent = `עדיין עובד, ${t} שניות. במחשב חלש הפעם הראשונה יכולה לקחת כמה דקות. (${busy.api}, ${$('bar').style.width || '0%'}, ${net.bytes / 1e6 | 0}MB)`; }, 1000);
+
 async function boot() {
-  const renderer = new THREE.WebGPURenderer({ canvas: $('view'), antialias: false, forceWebGL: arg.has('gl') || lite, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGPURenderer({ canvas: $('view'), antialias: false, forceWebGL: arg.has('gl') || rescued, powerPreference: 'high-performance' });
   watch(); halveTextures(level === Q.low); renderer.onDeviceLost = i => rescue(`graphics lost: ${i?.message ?? i?.reason ?? ''}`, broken); await renderer.init();
   renderer.toneMapping = THREE.NoToneMapping; renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * q.dpr); renderer.setSize(innerWidth, innerHeight, false); renderer.info.autoReset = false;
-  progress(.08); const json = u => get(u).then(r => r.json());
+  busy.api = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL'; progress(.08); net.onbytes = n => { progress(.08 + .3 * Math.min(1, n / 17e6), `מורידים את העיר… ${n / 1e6 | 0} מ״ב`); }; const json = u => get(u).then(r => r.json());
   const [map0, bin, shops, sets, light] = await Promise.all([json('data/map.json'), loadBinary('data/ground'), json('data/shops.json'), loadSets(['asphalt', 'pavers', 'plaster', 'concrete', 'grass', 'bark', 'shutter', 'sand']), loadTexture('data/light.webp', false, false)]);
-  progress(.4, 'מדליקים שלטים…');
+  net.onbytes = null; progress(.4, 'מדליקים שלטים…'); await breathe();
   const map = unpack(map0, bin), graph = createGraph(map), lanes = createLanes(graph); towBlocking(map, graph, lanes);
   const b = map.bounds.map(v => v / 100); light.wrapS = light.wrapT = THREE.ClampToEdgeWrapping; lightTex.value = light; U.origin.value.set(b[0], b[1]); U.size.value.set(b[2] - b[0], b[3] - b[1]); U.scale.value = map.lightScale;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, .12, 640); camera.layers.enable(1);
   scene.fogNode = fog(vec3(.040, .036, .046), densityFogFactor(float(.0052)));
   const signs = await buildSigns(shops), leaf = leafTexture(), mirror = new WetMirror(q.mirror), dome = sky(); scene.add(dome);
-  progress(.5, 'בונים את דיזנגוף…');
+  progress(.5, 'בונים את דיזנגוף…'); await breathe();
   const ground = buildGround(map, sets, mirror), city = await buildBuildings(map, shops, sets, signs, leaf), kit = vehicleKit(), props = await buildProps(map, sets, leaf, city, kit), rider = await buildRider(), world = createWorld(map), actors = await buildActors(kit, graph, world, { half: level === Q.low, msaa: level.msaa > 0 }), traffic = createTraffic({ map, graph, lanes, world }); world.bodies = traffic.bodies;
   scene.add(ground.group, city.group, props.group, actors.group, rider.root);
 
   const spawn = { x: -18, z: -625, heading: 0 }, near = world.street(spawn.x, spawn.z), at0 = [near?.t[0] ?? spawn.x, near?.t[1] ?? spawn.z, near?.heading ?? 0];
   const s = createScooter(...at0), places = createPlaces(map, shops, graph, world), audio = createAudio(), pilot = createPilot({ graph, world, traffic }), law = createLaw(graph, traffic, world), marker = buildMarker(), wake = buildWake(); scene.add(marker.group, wake.group);
-  while (city.update(s.x, s.z, 6)) { progress(.8); await new Promise(r => setTimeout(r)); }
+  while (city.update(s.x, s.z, 6)) { progress(.58); await new Promise(r => setTimeout(r)); }
 
   // image-based light: photograph the street itself once, so paint and glass mirror the real neon
-  const env = new THREE.CubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cube = new THREE.CubeCamera(.3, 400, env);
-  const capture = (x, z) => { rider.root.visible = actors.group.visible = marker.group.visible = false; cube.position.set(x, 2.4, z); props.update(x, z, { x: 0, z: 1 }, Infinity); ground.update(x, z); cube.update(renderer, scene); scene.environment = env.texture; scene.environmentIntensity = 1; env.texture.needsPMREMUpdate = true; rider.root.visible = actors.group.visible = marker.group.visible = true; };
+  const env = new THREE.CubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cube = new THREE.CubeCamera(.3, 400, env); cube.coordinateSystem = renderer.coordinateSystem; cube.updateCoordinateSystem();
+  const shown = v => { rider.root.visible = actors.group.visible = marker.group.visible = v; }, aim = (x, z) => { shown(false); cube.position.set(x, 2.4, z); cube.updateMatrixWorld(); props.update(x, z, { x: 0, z: 1 }, Infinity); ground.update(x, z); };
+  const capture = (x, z) => { aim(x, z); cube.update(renderer, scene); scene.environment = env.texture; scene.environmentIntensity = 1; env.texture.needsPMREMUpdate = true; shown(true); };
   const post = buildPost(renderer, scene, camera, q);
 
   // ---------------------------------------------------------------- state: intro -> play <-> pause -> slip
@@ -163,7 +169,12 @@ async function boot() {
     if (!draw) return; const { x, z } = camera.position, half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect); city.update(x, z, 1); ground.update(x, z); props.update(x, z, dir, half); actors.update(traffic, camera.position, dir, half); lampSort();
     renderer.info.reset(); mirror.render(renderer, scene, camera); post.render();
   }
-  let api = null; traffic.update(.016, s, hidden, false); film.start(s); place(0); camera.getWorldDirection(dir); lampSort(); capture(s.x, s.z); progress(.95, 'עוד רגע…'); frame(0); await new Promise(r => setTimeout(r, 30));
+  let api = null; traffic.update(.016, s, hidden, false); film.start(s); place(0); camera.updateMatrixWorld(); camera.getWorldDirection(dir); lampSort();
+  const paint = (from, to) => (n, all) => progress(from + (to - from) * (all ? n / all : 0), `צובעים את הלילה… ${Math.round((from + (to - from) * (all ? n / all : 0)) * 100)}%`), into = (rt, cam) => step => { renderer.setRenderTarget(rt); const p = renderer.compileAsync(scene, cam, null, step); renderer.setRenderTarget(null); return p; };
+  for (const [i, t] of pictures.entries()) { await t.image.decode?.().catch(() => {}); renderer.initTexture(t); progress(.58 + .04 * i / pictures.length); await breathe(); }
+  progress(.62, 'צובעים את הלילה…'); await breathe(); aim(s.x, s.z); try { await warm(renderer, scene, cube.children[0], into(env, cube.children[0]), paint(.62, .8)); } finally { shown(true); } capture(s.x, s.z); await breathe();
+  actors.update(traffic, camera.position, dir, 1.5); props.update(s.x, s.z, { x: 0, z: 1 }, Infinity); const back = mirror.aim(renderer, camera);
+  await warm(renderer, scene, camera, post.compile, paint(.8, .93)); await warm(renderer, scene, back, into(mirror.rt, back), paint(.93, .97)); progress(.98, 'עוד רגע…'); await breathe(); frame(0); await breathe();
   $('go').disabled = false; $('load').textContent = 'להתחיל משמרת'; $('go').focus();
   api = window.__game = { s, rider, world, map, graph, traffic, session: J, places, law, pilot, film, audio, actors, renderer, camera, scene, post, props, city, mirror, U, input, frame, play, reset, capture, down, auto: false, setCine, setMode, live: v => { q.live = v; }, get mode() { return mode; }, backend: renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2', view: f => { free = f; first = true; }, cam: i => { camMode = i; first = true; }, settle() { while (city.update(camera.position.x, camera.position.z, 8)); }, stats: () => ({ calls: renderer.info.render.drawCalls, tris: renderer.info.render.triangles }) };
   // ?sparse: the game runs at full rate but only draws now and then, so it can be played through on a machine without a GPU
