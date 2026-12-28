@@ -50,3 +50,8 @@ button:focus-visible{outline:3px solid #ffcf5c;outline-offset:2px}
 #nodes [aria-disabled=true]{cursor:default}
 #nodes .no{animation:no .25s}
 @keyframes no{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+/* the edges of the picture fall away, so the eye stays on the action */
+#view::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 110% at 50% 45%,#0000 55%,#2a123a55)}
+#map::before{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(120% 115% at 50% 45%,#0000 55%,#1a0d2666)}
+#map h1,#mapbar,#nodes{z-index:2}#nodes{position:absolute;inset:0}
+#nodes svg{filter:drop-shadow(0 4px 2px #1a0d2655)}

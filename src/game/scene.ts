@@ -34,11 +34,15 @@ export class GameScene extends Phaser.Scene {
   private acc = 0;
   private prev = new Map<Body, Pose>();
   private sprites = new Map<number, Img>();
-  private faces = new Map<number, { pupil: Img; lid: Img; blink: number }>();
+  private faces = new Map<number, { pupil: Img; lid: Img; glow: Img; blink: number }>();
   private plantViews = new Map<number, { stem: Img; cap: Img | null; squash: number; sv: number }>();
   private back: Img | null = null;
   private grass: Img | null = null;
   private earth: Img[] = [];
+  private scenery: { img: Img; sway: number; base: number }[] = [];
+  /** each solid thing and its cast shadow */
+  private shades = new Map<Img, Img>();
+  private floors: Img[] = [];
   private flowers: { img: Img; t: number }[] = [];
   private motes: { img: Img; x: number; y: number; s: number }[] = [];
   /** false while the map covers the garden */
@@ -99,16 +103,22 @@ export class GameScene extends Phaser.Scene {
   /** Open a level: scenery first, then a fresh game. */
   openLevel(level: LevelDef): void {
     this.level = level;
-    const w = level.world.width, theme: Theme = level.theme ?? 'dawn', L = level.launcher;
+    const w = level.world.width, theme: Theme = level.theme ?? 'dawn', L = level.launcher, P = THEMES[theme];
     const old = [this.back?.texture.key, this.grass?.texture.key];
     const [bk, gk] = bakeBackdrop(this.textures, theme, w);
     this.back?.destroy(); this.grass?.destroy();
     for (const k of old) if (k && k !== bk && k !== gk) this.textures.remove(k); // one garden in memory at a time
     this.back = this.add.image((w / 2) * PX, 7.5 * -PX, bk).setDisplaySize((w + 18) * PX, 23 * PX).setDepth(0);
-    this.grass = this.add.image((w / 2) * PX, -0.27 * PX, gk).setDisplaySize((w + 18) * PX, 0.7 * PX).setDepth(25);
+    this.grass = this.add.image((w / 2) * PX, -0.36 * PX, gk).setDisplaySize((w + 18) * PX, 0.9 * PX).setDepth(25);
     for (const e of this.earth) e.destroy();
     this.earth = (level.terrain ?? []).map((t) => this.add.image(t.x * PX, -t.y * PX, terrainTexture(this.textures, theme, t.w, t.h)).setDisplaySize(t.w * PX, t.h * PX).setRotation(-(t.angle ?? 0)).setDepth(6));
-    for (const m of this.motes) m.img.setTint(THEMES[theme].mote).setBlendMode(theme === 'noon' ? 'NORMAL' : 'ADD');
+    // living scenery: ferns behind the action, dark leaves in the corners
+    for (const s of this.scenery) s.img.destroy();
+    this.scenery = [];
+    const put = (key: string, x: number, y: number, s: number, depth: number, sway: number, res: number, ox = 0.4) => { const img = this.add.image(x * PX, -y * PX, key).setOrigin(ox, 1).setDepth(depth).setScale(s * (PX / res)); this.scenery.push({ img, sway, base: 0 }); return img; };
+    for (let i = 0; i < w + 6; i += 2.7) { const h = Math.abs(Math.sin(i * 12.9)) , f = put('fern-' + theme, i - 3 + h, -0.1, 0.42 + h * 0.5, 2, 0.035, 64); f.setFlipX(h > 0.5).setAlpha(0.62); this.scenery.at(-1)!.base = (h - 0.5) * 0.5; }
+    for (const [x, s] of [[-2.2, 1.1], [-0.4, 0.85], [w + 0.5, 0.9], [w + 2.4, 1.15]]) put('fore-' + theme, x, -1.5, s, 28, 0.03, 48, 0.5);
+    for (const m of this.motes) m.img.setTint(P.mote).setBlendMode(theme === 'noon' ? 'NORMAL' : 'ADD');
     this.bulb.setPosition(L.x * PX, -0.62 * PX);
     this.path = []; this.oldPath = []; this.oldPull = null;
     this.layout();
@@ -131,7 +141,7 @@ export class GameScene extends Phaser.Scene {
     this.sim = new Sim(this.level);
     this.selected = this.level.first;
     for (const i of this.sprites.values()) i.destroy();
-    for (const f of this.faces.values()) { f.pupil.destroy(); f.lid.destroy(); }
+    for (const f of this.faces.values()) { f.pupil.destroy(); f.lid.destroy(); f.glow.destroy(); }
     for (const p of this.plantViews.values()) { p.stem.destroy(); p.cap?.destroy(); }
     for (const f of this.flowers) f.img.destroy();
     this.flowers = [];
@@ -213,7 +223,7 @@ export class GameScene extends Phaser.Scene {
       this.acc -= DT;
       this.remember();
       this.sim.step();
-      if (this.sim.seed && this.sim.steps % 3 === 0) { const p = this.sim.seed.body.getPosition(); this.path.push({ x: p.x, y: p.y }); }
+      if (this.sim.seed && this.sim.steps % 3 === 0) { const p = this.sim.seed.body.getPosition(); this.path.push({ x: p.x, y: p.y }); if (this.sim.seed.touched < 0) { const b = this.bit('glow', p.x, p.y, 0, 0.3, 0.4, 0.16 * (TEX / 48)); if (b) { b.g = 0; b.va = 0; b.grow = -1.5; b.img.setDepth(18); } } }
       const ev = this.sim.events; this.sim.events = [];
       for (const e of ev) this.react(e);
       if (this.freeze > 0) { this.acc = 0; break; }
@@ -302,6 +312,7 @@ export class GameScene extends Phaser.Scene {
         for (let i = 0; i < 7; i++) this.bit('p-gear', e.x, e.y, (Math.random() - 0.5) * 9, 2 + Math.random() * 7, 1 + Math.random() * 0.6, 0.7 + Math.random() * 0.7);
         for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283, b = this.bit('p-petal', e.x, e.y, Math.cos(a) * (3 + Math.random() * 3), 2 + Math.sin(a) * 4, 1.3 + Math.random() * 0.8, 1 + Math.random() * 0.7); if (b) { b.g = 2.2; b.drag = 1.6; b.img.setTint([0xffcf5c, 0xff9db2, 0xfff1dc][i % 3]); } }
         this.ring(e.x, e.y, 0xffe9b8, 3.4);
+        { const b = this.bit('glow', e.x, e.y, 0, 0, 0.55, 0.9 * (TEX / 48)); if (b) { b.g = 0; b.va = 0; b.grow = 1.6; b.img.setBlendMode('ADD'); } }
         this.slow(0.32, 0.22, e.x, e.y);
         break;
       }
@@ -330,7 +341,7 @@ export class GameScene extends Phaser.Scene {
   private bit(key: string, x: number, y: number, vx: number, vy: number, life: number, s: number): Bit | null {
     if (this.bits.length > 170) return null;
     const img = this.spare.pop() ?? this.add.image(0, 0, key);
-    img.setTexture(key).setVisible(true).setAlpha(1).clearTint().setDepth(22).setOrigin(0.5);
+    img.setTexture(key).setBlendMode('NORMAL').setVisible(true).setAlpha(1).clearTint().setDepth(22).setOrigin(0.5);
     const b: Bit = { img, x, y, vx, vy, va: (Math.random() - 0.5) * 16, life, max: life, g: GRAVITY, grow: 0, s, drag: 0.3 };
     img.rotation = Math.random() * 6; this.bits.push(b);
     return b;
@@ -360,7 +371,7 @@ export class GameScene extends Phaser.Scene {
     const fx = (this.focus.x * PX - this.view.cx) * 0.13 * this.push, fy = (-this.focus.y * PX - this.view.cy) * 0.13 * this.push;
     cam.setZoom(z);
     cam.centerOn(this.view.cx + fx + Math.sin(this.clock * 71) * t * 11, this.view.cy + fy + Math.sin(this.clock * 89 + 1) * t * 11);
-    this.drawBlocks(k); this.drawMachines(k); this.drawPlants(k); this.drawAmbience(); this.drawLauncher(k); this.drawTrails();
+    this.drawBlocks(k); this.drawMachines(k); this.drawPlants(k); this.drawAmbience(); this.drawLauncher(k); this.drawShades(); this.drawTrails();
   }
 
   private place(img: Img, p: Pose): void { img.setPosition(p.x * PX, -p.y * PX).setRotation(-p.a); }
@@ -380,13 +391,15 @@ export class GameScene extends Phaser.Scene {
     const seed = this.sim.seed?.body.getPosition() ?? (this.pull || this.whip ? this.cupPos : null);
     for (const m of this.sim.machines as Machine[]) {
       let img = this.sprites.get(m.id), f = this.faces.get(m.id);
-      if (!m.alive) { if (img) { img.destroy(); this.sprites.delete(m.id); f?.pupil.destroy(); f?.lid.destroy(); this.faces.delete(m.id); } continue; }
-      if (!img || !f) { img = this.pic('machine-' + m.look, 12).setScale((PX / TEX) * m.size); f = { pupil: this.pic('pupil', 13), lid: this.pic('lid-' + m.look, 13), blink: 1 + Math.random() * 3 }; this.sprites.set(m.id, img); this.faces.set(m.id, f); }
+      if (!m.alive) { if (img) { img.destroy(); this.sprites.delete(m.id); f?.pupil.destroy(); f?.lid.destroy(); f?.glow.destroy(); this.faces.delete(m.id); } continue; }
+      if (!img || !f) { img = this.pic('machine-' + m.look, 12).setScale((PX / TEX) * m.size); f = { pupil: this.pic('pupil', 13), lid: this.pic('lid-' + m.look, 13), glow: this.add.image(0, 0, 'glow').setDepth(13.5).setBlendMode('ADD'), blink: 1 + Math.random() * 3 }; this.sprites.set(m.id, img); this.faces.set(m.id, f); }
       const p = this.pose(m.body, k); this.place(img, p);
       const c = Math.cos(p.a), n = Math.sin(p.a), ex = p.x - 0.13 * n, ey = p.y + 0.13 * c;
       let lx = Math.sin(this.clock * 0.7 + m.id) * 0.05, ly = -0.01;
       if (seed) { const dx = seed.x - ex, dy = seed.y - ey, d = Math.sqrt(dx * dx + dy * dy) || 1; lx = (dx / d) * 0.085; ly = (dy / d) * 0.085; }
       f.pupil.setPosition((ex + lx) * PX, -(ey + ly) * PX).setScale((PX / TEX) * (this.sim.seed ? 0.78 : 1));
+      const night = this.level.theme === 'dusk';
+      f.glow.setDepth(night ? 11.5 : 13.5).setPosition(ex * PX, -ey * PX).setScale((night ? 0.95 : 0.5) * (PX / 48)).setAlpha((night ? 0.8 : 0.16) + Math.sin(this.clock * 2.3 + m.id) * (night ? 0.1 : 0.04));
       f.blink -= 0.016; if (f.blink < -0.12) f.blink = 1.5 + Math.random() * 3;
       f.lid.setPosition(ex * PX, -ey * PX).setRotation(-p.a).setVisible(f.blink < 0);
       if (m.look === 0 && Math.random() < 0.02) { const b = this.bit('p-dust', p.x + 0.2 * c - 0.75 * n, p.y + 0.2 * n + 0.75 * c, 0.2, 0.9, 1.2, 0.55); if (b) { b.g = -0.2; b.drag = 0.5; b.grow = 0.8; b.va = 0; b.img.setAlpha(0.6); } }
@@ -429,8 +442,37 @@ export class GameScene extends Phaser.Scene {
     let y = 0; for (const t of this.level.terrain ?? []) if (!t.angle && Math.abs(t.x - x) < t.w / 2) y = Math.max(y, t.y + t.h / 2);
     this.flowers.push({ img: this.pic('flower-' + (id % 3), 8).setOrigin(0.5, 0.97).setPosition(x * PX, -(y - 0.05) * PX).setScale(0.001), t: -0.5 });
   }
+  /** Cut-paper depth: every solid thing drops a soft copy of itself behind it, and darkens the ground it stands on. */
+  private drawShades(): void {
+    const solid: Img[] = [...this.sprites.values(), this.bulb, this.cup, this.seedImg];
+    for (const v of this.plantViews.values()) { if (v.cap || v.stem.texture.key === 'gourd') solid.push(v.stem); if (v.cap) solid.push(v.cap); }
+    const keep = new Set(solid);
+    for (const [o, s] of this.shades) if (!keep.has(o)) { s.destroy(); this.shades.delete(o); }
+    for (const o of solid) {
+      let s = this.shades.get(o);
+      if (!s) { s = this.add.image(0, 0, o.texture.key).setDepth(8.5).setTint(0x1a0d26).setAlpha(0.26); this.shades.set(o, s); }
+      if (s.texture.key !== o.texture.key) s.setTexture(o.texture.key);
+      s.setOrigin(o.originX, o.originY).setPosition(o.x + 0.11 * PX, o.y + 0.13 * PX).setRotation(o.rotation).setScale(o.scaleX, o.scaleY).setVisible(o.visible);
+    }
+    let n = 0;
+    const floor = (x: number, y: number, half: number) => {
+      let g = 0; for (const t of this.level.terrain ?? []) if (!t.angle && Math.abs(t.x - x) < t.w / 2 && y > t.y) g = Math.max(g, t.y + t.h / 2);
+      const up = y - g; if (up > 2.2 || up < -0.3) return;
+      const f = (this.floors[n] ??= this.add.image(0, 0, 'floor-shade').setDepth(9.5)); n++;
+      f.setVisible(true).setPosition(x * PX, -(g - 0.03) * PX).setScale((half + 0.35) * (PX / 48), 0.85 * (PX / 48)).setAlpha(0.75 * (1 - Math.max(0, up) / 2.2));
+    };
+    const under = (b: Body, w: number, h: number) => { const p = b.getPosition(), c = Math.abs(Math.cos(b.getAngle())), q = Math.abs(Math.sin(b.getAngle())); floor(p.x, p.y - (w * q + h * c) / 2, (w * c + h * q) / 2); };
+    for (const b of this.sim.blocks) if (b.alive) under(b.body, b.w, b.h);
+    for (const m of this.sim.machines) if (m.alive) under(m.body, m.size, m.size);
+    for (const p of this.sim.plants) if (p.kind === 'gourd' && p.body) under(p.body, p.size * 2, p.size * 2);
+    if (this.sim.seed) under(this.sim.seed.body, 0.68, 0.68);
+    floor(this.level.launcher.x, 0, 1);
+    for (; n < this.floors.length; n++) this.floors[n].setVisible(false);
+  }
+
   private drawAmbience(): void {
     const dt = 1 / 60;
+    for (const [i, s] of this.scenery.entries()) s.img.setRotation(s.base + Math.sin(this.clock * 0.9 + i * 0.8) * s.sway);
     for (const f of this.flowers) { f.t += dt; const t = clamp(f.t / 0.7, 0, 1), s = t <= 0 ? 0.001 : 1 - Math.pow(1 - t, 3) * Math.cos(t * 8); f.img.setScale((PX / TEX) * s).setRotation(Math.sin(this.clock * 1.4 + f.img.x) * 0.05); }
     const w = this.level.world.width, dusk = this.level.theme === 'dusk';
     for (const m of this.motes) { const u = this.clock * 0.25 + m.s, x = (m.x + this.clock * 0.18) % (w + 4) - 2; m.img.setPosition((x + Math.sin(u * 2.1) * 0.7) * PX, -(m.y + Math.sin(u * 1.7) * 0.6) * PX).setScale(dusk ? 0.5 : 0.28).setAlpha(dusk ? 0.35 + 0.35 * Math.sin(u * 7) : 0.45); }
@@ -460,9 +502,9 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     // stalk: a curve that bows away from the pull and thins as it stretches
     const mx = (bx + p.x) / 2 + (dx ? -dx * 0.1 : 0), my = by + (p.y - by) * 0.5 + 0.7 + Math.max(0, -dy) * 0.45;
-    for (const [w, col] of [[0.34, C.vineDark], [0.22, C.vine], [0.06, C.leaf]] as const) {
-      g.lineStyle(w * (1 - 0.3 * Math.min(1, st)) * PX, col).beginPath();
-      for (let i = 0; i <= 16; i++) { const u = i / 16, q = 1 - u, x = q * q * bx + 2 * q * u * mx + u * u * p.x, y = q * q * by + 2 * q * u * my + u * u * (p.y - 0.4); if (i) g.lineTo(x * PX, -y * PX); else g.moveTo(x * PX, -y * PX); }
+    for (const [w, col, off] of [[0.34, 0x1a0d26, 0.11], [0.36, 0x1d5238, 0], [0.28, C.vineDark, 0], [0.2, C.vine, 0], [0.06, C.leaf, -0.03]] as const) {
+      g.lineStyle(w * (1 - 0.3 * Math.min(1, st)) * PX, col, off > 0 ? 0.22 : 1).beginPath();
+      for (let i = 0; i <= 16; i++) { const u = i / 16, q = 1 - u, x = q * q * bx + 2 * q * u * mx + u * u * p.x, y = q * q * by + 2 * q * u * my + u * u * (p.y - 0.4); const sx = (x + off) * PX, sy = -(y - (off > 0 ? off : 0)) * PX; if (i) g.lineTo(sx, sy); else g.moveTo(sx, sy); }
       g.strokePath();
     }
     const aim = this.pull && st > 0.05 ? Math.atan2(-dy, -dx) : null;
