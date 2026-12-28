@@ -12,7 +12,7 @@ const STEP = 1 / 120, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * d
 export const createCar = (x, z, heading, setup = .5, spec = SPEC) => ({
   spec, w: spec.width, d: spec.length, draft: 0, launch: 0, pop: 0,
   x, z, heading, vx: 0, vz: 0, yaw: 0, steer: 0, setup, drifting: false, slip: 0, speed: 0, forward: 0, gear: 1, rpm: .15, throttle: 0, braking: 0, nitro: 1, boosting: false,
-  roll: 0, pitch: 0, rollV: 0, pitchV: 0, y: 0, vy: 0, wheel: 0, ride: [0, 0, 0, 0], tilt: 0, lean: 0, bump: 0, impact: 0, hitX: 0, hitZ: 0, shift: 0, onRoad: true, clock: 0, driftTime: 0, damage: 0, power: 1, grip: 0, tank: 1,
+  roll: 0, pitch: 0, rollV: 0, pitchV: 0, y: 0, vy: 0, wheel: 0, ride: [0, 0, 0, 0], tilt: 0, lean: 0, bump: 0, impact: 0, hitX: 0, hitZ: 0, shift: 0, onRoad: true, clock: 0, driftTime: 0, damage: 0, dents: [0, 0, 0, 0, 0, 0], power: 1, grip: 0, tank: 1,
 });
 export const lateralLimit = car => (car.spec ?? SPEC).hold - 3.2 * car.setup + (car.grip ?? 0);
 
@@ -90,10 +90,16 @@ function unwedge(c, h, i, dt) {
   if (!c.wedge) { const side = h ? k * h.nx - s * h.nz : 1; c.free = Math.abs(i.steer) > .2 ? Math.sign(i.steer) : Math.sign(side) || 1; } c.wedge = (c.wedge ?? 0) + dt; if (c.wedge < .12) return;
   if (c.wedge > 1.4) { c.wedge = .1; c.back = .7; return; } c.heading += c.free * 1.9 * dt; if (h) { const out = Math.min(2.2, c.wedge * 2.5); c.x += h.nx * out * dt; c.z += h.nz * out * dt; }
 }
+/** Marks a blow on the bodywork. `dents` holds 0..1 for: front left, front right, rear left, rear right, left door, right door. (nx, nz) points from the obstacle to the car. Looks only: a dented car drives as before. */
+export function dent(c, nx, nz, hard) {
+  if (hard < .4) return; const s = Math.sin(c.heading), k = Math.cos(c.heading), f = -(nx * s + nz * k), l = -(nx * k - nz * s), d = c.dents ??= [0, 0, 0, 0, 0, 0], door = l > 0 ? 4 : 5;
+  if (hard < 3) { /* rubbing along something only scratches */ if (Math.abs(f) < .5) d[door] = Math.max(d[door], Math.min(.28, d[door] + .004)); return; }
+  const a = Math.min(.75, (hard - 1.5) * .024), add = (i, v) => { d[i] = Math.min(1, d[i] + v); }; if (Math.abs(f) > .5) { const i = f > 0 ? 0 : 2; add(i, a * Math.min(1, Math.max(.15, .85 + l))); add(i + 1, a * Math.min(1, Math.max(.15, .85 - l))); } else add(door, a * .8);
+}
 function bounce(c, h) {
   c.x += h.nx * h.depth; c.z += h.nz * h.depth; const rx = c.vx - (h.vx ?? 0), rz = c.vz - (h.vz ?? 0), into = rx * h.nx + rz * h.nz; if (into >= 0) return;
   const hard = -into, tx = rx - h.nx * into, tz = rz - h.nz * into, rub = 1 - Math.min(.32, hard * .014); c.vx = tx * rub + h.nx * hard * .22 + (h.vx ?? 0); c.vz = tz * rub + h.nz * hard * .22 + (h.vz ?? 0);
   // slide along the wall instead of sticking to it: ease the nose towards the direction of travel
   const V = Math.hypot(c.vx, c.vz); if (V > 3 && c.forward > 0) { const turn = wrapAngle(Math.atan2(c.vx, c.vz) - c.heading); if (Math.abs(turn) < 1.5) c.heading += turn * Math.min(.5, .05 + hard * .012); }
-  if (hard > c.impact) { c.impact = hard; c.hitX = h.nx; c.hitZ = h.nz; } if (hard > 6) { c.drifting = false; c.damage = Math.min(1, c.damage + hard * .004); }
+  dent(c, h.nx, h.nz, hard); if (hard > c.impact) { c.impact = hard; c.hitX = h.nx; c.hitZ = h.nz; } if (hard > 6) { c.drifting = false; c.damage = Math.min(1, c.damage + hard * .004); }
 }
