@@ -3,7 +3,7 @@
 import { clamp, wrapAngle } from './geometry.js';
 /** any car that is not one of the four: patrol cars, tests */
 export const SPEC = { push: 10.6, top: 74, brake: 15.5, wheelbase: 2.62, length: 4.45, width: 1.94, hold: 15.5, turn: 1, slide: 1, keep: 1, gears: [0, 13.5, 23, 34, 46, 60, 90], redline: 7500 };
-const REVERSE = 11, LOCK = .58, NITRO = 9.5;
+const KERB = .15, REVERSE = 11, LOCK = .58, NITRO = 9.5;
 /* slip angle where a tyre grips best (about 6 degrees), and how lazily the body turns, in m2 */ const PEAK = .105, INERTIA = 1.55;
 /** sideways push of a tyre, -1..1, by slip angle: rises steeply, peaks, then lets go a little */
 export const tyre = a => { const x = Math.abs(a) / PEAK, v = x < 1 ? x * (1.5 - .5 * x * x) : 1 - .22 * (1 - Math.exp(-(x - 1) * .8)); return Math.sign(a) * v; };
@@ -12,7 +12,7 @@ const STEP = 1 / 120, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * d
 export const createCar = (x, z, heading, setup = .5, spec = SPEC) => ({
   spec, w: spec.width, d: spec.length, draft: 0, launch: 0, pop: 0,
   x, z, heading, vx: 0, vz: 0, yaw: 0, steer: 0, setup, drifting: false, slip: 0, speed: 0, forward: 0, gear: 1, rpm: .15, throttle: 0, braking: 0, nitro: 1, boosting: false,
-  roll: 0, pitch: 0, rollV: 0, pitchV: 0, y: 0, vy: 0, wheel: 0, impact: 0, hitX: 0, hitZ: 0, shift: 0, onRoad: true, clock: 0, driftTime: 0, damage: 0, power: 1, grip: 0, tank: 1,
+  roll: 0, pitch: 0, rollV: 0, pitchV: 0, y: 0, vy: 0, wheel: 0, ride: [0, 0, 0, 0], tilt: 0, lean: 0, bump: 0, impact: 0, hitX: 0, hitZ: 0, shift: 0, onRoad: true, clock: 0, driftTime: 0, damage: 0, power: 1, grip: 0, tank: 1,
 });
 export const lateralLimit = car => (car.spec ?? SPEC).hold - 3.2 * car.setup + (car.grip ?? 0);
 
@@ -74,7 +74,9 @@ function tick(c, i, world, dt) {
   c.speed = Math.hypot(c.vx, c.vz); c.forward = c.vx * Math.sin(c.heading) + c.vz * Math.cos(c.heading); c.slip = c.speed > 2 && c.forward > 0 ? wrapAngle(c.heading - Math.atan2(c.vx, c.vz)) : 0; c.wheel = (c.wheel + c.forward * dt / .34) % 6.28318530718;
   // --- body on its springs
   const lat = c.drifting ? c.yaw * V * .55 : c.yaw * f * 1.15; c.rollV += ((clamp(lat * .0058, -.085, .085) - c.roll) * 120 - c.rollV * 13) * dt; c.roll += c.rollV * dt; c.pitchV += ((clamp(-a * .0032, -.035, .05) - c.pitch) * 120 - c.pitchV * 12) * dt; c.pitch += c.pitchV * dt;
-  const ground = surface < 1 && surface > .8 ? .15 : 0; c.vy += ((ground - c.y) * 380 - c.vy * 27) * dt; c.y += c.vy * dt;
+  /* every wheel stands on the ground under it, so a car half on the pavement is half up; the body follows on its springs */
+  { const s2 = Math.sin(c.heading), k2 = Math.cos(c.heading), r = c.ride, quick = 1 - Math.exp(-(16 + V * 2.2) * dt); c.bump = 0; for (let j = 0; j < 4; j++) { const f2 = j < 2 ? 1.28 : -1.28, x2 = j % 2 ? -.78 : .78, to = (world.surface?.(c.x + s2 * f2 + k2 * x2, c.z + k2 * f2 - s2 * x2) ?? 1) < 1 ? KERB : 0; if (Math.abs(to - r[j]) > .1) c.bump = Math.min(1, V / 22); r[j] += (to - r[j]) * quick; }
+    const soft = 1 - Math.exp(-11 * dt); c.tilt += (Math.atan((r[2] + r[3] - r[0] - r[1]) / 5.12) - c.tilt) * soft; c.lean += (Math.atan((r[0] + r[2] - r[1] - r[3]) / 3.12) - c.lean) * soft; c.vy += (((r[0] + r[1] + r[2] + r[3]) / 4 - c.y) * 380 - c.vy * 27) * dt; c.y += c.vy * dt; }
   // --- gearbox for the ear and the dial
   const G = P.gears, v = Math.max(0, c.forward); let g = c.gear; if (v > G[g] * .97 && g < 6) g++; else if (g > 1 && v < G[g - 1] * .74) g--; c.pop = Math.max(0, c.pop - dt * 6); if (g !== c.gear) { if (g > c.gear && c.throttle > .7) c.pop = 1; c.shift = g > c.gear ? .13 : .05; c.gear = g; }
   c.rpm = damp(c.rpm, clamp(.14 + .84 * v / G[c.gear] + (c.drifting ? .18 * c.throttle : 0) + (v < 3 ? .35 * c.throttle : 0), .12, 1.02), c.shift > 0 ? 18 : 9, dt);
