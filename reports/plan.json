@@ -36,17 +36,17 @@
   "shots": [
    {
     "kind": "mushroom",
-    "angle": 0,
-    "power": 0.85
+    "angle": 42.5,
+    "power": 0.8
    },
    {
-    "kind": "mushroom",
-    "angle": 45,
-    "power": 0.8
+    "kind": "vine",
+    "angle": 5,
+    "power": 0.95
    }
   ],
   "stars": 3,
-  "afterFirst": "4b2704b4"
+  "afterFirst": "c469a283"
  },
  "1-5": {
   "shots": [
@@ -99,18 +99,18 @@
  "1-8": {
   "shots": [
    {
-    "kind": "gourd",
+    "kind": "root",
     "angle": 45,
-    "power": 0.95
+    "power": 1
    },
    {
-    "kind": "gourd",
-    "angle": 42.5,
-    "power": 0.3
+    "kind": "vine",
+    "angle": 62.5,
+    "power": 0.45
    }
   ],
   "stars": 3,
-  "afterFirst": "d94e83fd"
+  "afterFirst": "6f89904a"
  },
  "1-9": {
   "shots": [

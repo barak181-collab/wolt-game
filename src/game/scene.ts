@@ -497,14 +497,22 @@ export class GameScene extends Phaser.Scene {
     this.dots(g, this.path, 0.95);
     if (this.oldPull && !this.sim.seed) { // where the finger let go last time
       const x = (L.x + this.oldPull.x * PULL) * PX, y = -(L.y + this.oldPull.y * PULL) * PX;
-      g.lineStyle(3, C.paper, this.pull ? 0.95 : 0.5).strokeCircle(x, y, (SEED_R + 0.09) * PX);
+      const on = this.pull ? 1 : 0.6, r = (SEED_R + 0.09) * PX;
+      g.lineStyle(8, C.dot, on * 0.75).strokeCircle(x, y, r); g.lineStyle(4, C.paper, on).strokeCircle(x, y, r);
     }
     if (this.pull) {
       const shot = this.shotOf(this.pull);
-      if (shot) { const v = launchVelocity(shot.angle, shot.power); for (let i = 1; i <= 9; i++) { const t = i * 0.05; a.fillStyle(C.gold, 1 - i * 0.085).fillCircle((L.x + v.x * t) * PX, -(L.y + v.y * t - 0.5 * GRAVITY * t * t) * PX, (0.13 - i * 0.008) * PX); } }
+      if (shot) { const v = launchVelocity(shot.angle, shot.power); this.aimDots(v); }
     }
   }
+  /** Where this shot is heading: black with a white rim, so it reads on a pale morning and on a dark night alike. */
+  private aimDots(v: { x: number; y: number }): void {
+    const L = this.level.launcher, g = this.aimG, at: [number, number, number][] = [];
+    for (let i = 1; i <= 11; i++) { const t = i * 0.055; at.push([(L.x + v.x * t) * PX, -(L.y + v.y * t - 0.5 * GRAVITY * t * t) * PX, (0.17 - i * 0.007) * PX]); }
+    for (const [x, y, r] of at) g.fillStyle(0xffffff, 1).fillCircle(x, y, r + 0.055 * PX);
+    for (const [x, y, r] of at) g.fillStyle(C.dot, 1).fillCircle(x, y, r);
+  }
   private dots(g: Phaser.GameObjects.Graphics, path: { x: number; y: number }[], alpha: number): void {
-    path.forEach((p, i) => { const r = (i % 2 ? 0.055 : 0.085) * PX; g.fillStyle(C.ink, alpha * 0.35).fillCircle(p.x * PX, -p.y * PX, r + 2); g.fillStyle(C.paper, alpha).fillCircle(p.x * PX, -p.y * PX, r); });
+    path.forEach((p, i) => { const r = (i % 2 ? 0.075 : 0.105) * PX; g.fillStyle(C.ink, alpha * 0.8).fillCircle(p.x * PX, -p.y * PX, r + 3); g.fillStyle(C.paper, alpha).fillCircle(p.x * PX, -p.y * PX, r); });
   }
 }

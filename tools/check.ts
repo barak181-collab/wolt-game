@@ -12,12 +12,12 @@ const dir = new URL('../src/levels/', import.meta.url);
 const files = readdirSync(dir).filter((f) => /^level\d+\.json$/.test(f)).sort();
 const load = (f: string) => JSON.parse(readFileSync(new URL(f, dir), 'utf8')) as LevelDef;
 type Job = { shots: Shot[]; inert?: boolean };
-type Seq = { shots: Shot[]; won: boolean; kills: number; dead: string; plants: number; steps: number };
+type Seq = { shots: Shot[]; won: boolean; kills: number; dead: string; plants: number; steps: number; phaseWon: boolean };
 
 if (process.send) {
   process.on('message', ({ file, jobs }: { file: string; jobs: Job[] }) => {
     const level = load(file);
-    process.send!(jobs.map(({ shots, inert }) => { const r = play(level, shots, inert); return { shots, won: r.won && r.shots === shots.length, kills: r.kills, dead: r.dead, plants: r.plants, steps: r.steps }; }));
+    process.send!(jobs.map(({ shots, inert }) => { const r = play(level, shots, inert); return { shots, won: r.won && r.shots === shots.length, kills: r.kills, dead: r.dead, plants: r.plants, steps: r.steps, phaseWon: r.won }; }));
   });
 } else await main();
 
@@ -99,6 +99,14 @@ async function main() {
       multi.push(...w); pre = res.filter((r) => !r.won);
       if (i >= 3 || !found.length) found = [...found, ...w.map((r) => r.shots)];
     }
+    // the fair way to compare difficulty: someone who fires at random until the bag is empty
+    const blind: Job[] = Array.from({ length: 800 }, () => {
+      const bag = kinds.flatMap((k) => Array<typeof k>(level.seeds[k]!).fill(k)), shots: Shot[] = [];
+      while (bag.length) shots.push({ kind: bag.splice(Math.floor(rnd() * bag.length), 1)[0], angle: pick(ANGLES), power: pick(POWERS) });
+      return { shots };
+    });
+    const luck = (await pool.run(file, blind)).filter((r) => r.phaseWon).length;
+    say(`        difficulty: firing blindly until the seeds run out wins ${pct(luck, blind.length)} of games`);
     // do the plants matter? replay every win with seeds that never sprout
     const allWins = [...wins, ...multi];
     if (allWins.length) { const dead = await pool.run(file, allWins.slice(0, 400).map((r) => ({ shots: r.shots, inert: true }))); const n = dead.filter((r) => r.won).length; verdict(i < 3 || n / dead.length <= 0.25, `the plants matter: ${pct(n, dead.length)} of wins still work if nothing grows${i < 3 ? '' : ' (limit 25%)'}`); }

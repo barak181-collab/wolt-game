@@ -4,7 +4,7 @@ import type { Material, Theme } from '../sim/types';
 export const PX = 64;   // Phaser units per metre
 const HD = 2;           // extra sharpness for baked textures
 export const TEX = PX * HD;
-export const C = { ink: 0x3a2440, vine: 0x4fa862, vineDark: 0x2f7a50, leaf: 0x8fdc86, paper: 0xfff6e6, gold: 0xffcf5c, rust: 0xd9683a };
+export const C = { dot: 0x120c16, ink: 0x3a2440, vine: 0x4fa862, vineDark: 0x2f7a50, leaf: 0x8fdc86, paper: 0xfff6e6, gold: 0xffcf5c, rust: 0xd9683a };
 
 function rng(seed: number) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
 type Ctx = CanvasRenderingContext2D;

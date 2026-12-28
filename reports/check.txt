@@ -5,6 +5,7 @@ level01.json (1-1)
         vine: wins 38.6%, clears #1 38.6%
         a shot takes 3.7 s until the next, 5.7 s at the slow end
         2 shots, last one random: 33.3% win
+        difficulty: firing blindly until the seeds run out wins 72.1% of games
   PASS  the plants matter: 30.5% of wins still work if nothing grows
   PASS  can be won: vine -20° at 40% (3 stars)
   PASS  not a fluke: that win survives 100.0% of small slips of the thumb (at least 40%)
@@ -16,6 +17,7 @@ level02.json (1-2)
         vine: wins 47.3%, clears #1 51.9% #2 63.4%
         a shot takes 4.5 s until the next, 6.5 s at the slow end
         2 shots, last one random: 37.3% win
+        difficulty: firing blindly until the seeds run out wins 80.9% of games
   PASS  the plants matter: 7.5% of wins still work if nothing grows
   PASS  can be won: vine -12.5° at 35% (3 stars)
   PASS  not a fluke: that win survives 100.0% of small slips of the thumb (at least 40%)
@@ -27,21 +29,23 @@ level03.json (1-3)
         mushroom: wins 16.4%, clears #1 16.4%
         a shot takes 3.0 s until the next, 5.8 s at the slow end
         2 shots, last one random: 20.8% win
+        difficulty: firing blindly until the seeds run out wins 61.8% of games
   PASS  the plants matter: 22.8% of wins still work if nothing grows
   PASS  can be won: mushroom 15° at 75% (3 stars)
   PASS  not a fluke: that win survives 100.0% of small slips of the thumb (at least 40%)
 
 level04.json (1-4)
-  PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 9.0 cm
+  PASS  stable for 30 s: moved 0.90 cm at most, settling while loading 7.7 cm
   PASS  same shots, same result: 24/24 identical here, 24/24 identical with another phone's maths
   PASS  single shots that win: 0/1290 = 0.0% (limit 10%)
-        vine: wins 0.0%, clears #1 52.7% #2 0.5%
-        mushroom: wins 0.0%, clears #1 13.0% #2 2.8%
-        a shot takes 3.8 s until the next, 6.6 s at the slow end
-        2 shots, last one random: 3.2% win
-  PASS  the plants matter: 7.9% of wins still work if nothing grows (limit 25%)
-  PASS  can be won: mushroom 0° at 85%, then mushroom 45° at 80% (3 stars)
-  PASS  not a fluke: that win survives 81.3% of small slips of the thumb (at least 40%)
+        vine: wins 0.0%, clears #1 52.7% #2 5.6%
+        mushroom: wins 0.0%, clears #1 13.0% #2 7.6%
+        a shot takes 4.0 s until the next, 6.8 s at the slow end
+        2 shots, last one random: 10.9% win
+        difficulty: firing blindly until the seeds run out wins 33.3% of games
+  PASS  the plants matter: 3.1% of wins still work if nothing grows (limit 25%)
+  PASS  can be won: mushroom 42.5° at 80%, then vine 5° at 95% (3 stars)
+  PASS  not a fluke: that win survives 100.0% of small slips of the thumb (at least 40%)
 
 level05.json (1-5)
   PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 4.9 cm
@@ -50,6 +54,7 @@ level05.json (1-5)
         root: wins 0.9%, clears #1 23.3% #2 7.8%
         a shot takes 3.5 s until the next, 5.6 s at the slow end
         2 shots, last one random: 8.7% win
+        difficulty: firing blindly until the seeds run out wins 12.5% of games
   PASS  the plants matter: 0.0% of wins still work if nothing grows (limit 25%)
   PASS  can be won: root -5° at 85%, then root 60° at 95% (3 stars)
   PASS  not a fluke: that win survives 100.0% of small slips of the thumb (at least 40%)
@@ -62,6 +67,7 @@ level06.json (1-6)
         root: wins 0.2%, clears #1 13.0% #2 17.4% #3 6.7% #4 4.0%
         a shot takes 3.2 s until the next, 6.3 s at the slow end
         2 shots, last one random: 5.7% win
+        difficulty: firing blindly until the seeds run out wins 7.4% of games
   PASS  the plants matter: 0.0% of wins still work if nothing grows (limit 25%)
   PASS  can be won: root 72.5° at 85%, then root 30° at 90% (3 stars)
   PASS  not a fluke: that win survives 100.0% of small slips of the thumb (at least 40%)
@@ -73,6 +79,7 @@ level07.json (1-7)
         gourd: wins 0.0%, clears #1 24.7% #2 3.3%
         a shot takes 5.3 s until the next, 9.9 s at the slow end
         2 shots, last one random: 3.7% win
+        difficulty: firing blindly until the seeds run out wins 4.5% of games
   PASS  the plants matter: 0.0% of wins still work if nothing grows (limit 25%)
   PASS  can be won: gourd -10° at 45%, then gourd 42.5° at 90% (3 stars)
   PASS  not a fluke: that win survives 81.3% of small slips of the thumb (at least 40%)
@@ -81,14 +88,15 @@ level08.json (1-8)
   PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 5.0 cm
   PASS  same shots, same result: 24/24 identical here, 24/24 identical with another phone's maths
   PASS  single shots that win: 0/1935 = 0.0% (limit 10%)
-        vine: wins 0.0%, clears #1 20.8% #2 2.6% #3 4.2%
-        root: wins 0.0%, clears #1 32.7% #2 1.4% #3 5.6%
-        gourd: wins 0.0%, clears #1 14.4% #2 1.2% #3 2.9%
-        a shot takes 4.4 s until the next, 7.7 s at the slow end
-        2 shots, last one random: 14.4% win
-  PASS  the plants matter: 2.9% of wins still work if nothing grows (limit 25%)
-  PASS  can be won: gourd 45° at 95%, then gourd 42.5° at 30% (3 stars)
-  PASS  not a fluke: that win survives 87.5% of small slips of the thumb (at least 40%)
+        vine: wins 0.0%, clears #1 25.1% #2 0.3% #3 1.2%
+        root: wins 0.0%, clears #1 32.7% #2 3.3% #3 3.4%
+        gourd: wins 0.0%, clears #1 14.4% #2 0.2% #3 1.7%
+        a shot takes 4.4 s until the next, 7.6 s at the slow end
+        2 shots, last one random: 15.4% win
+        difficulty: firing blindly until the seeds run out wins 3.8% of games
+  PASS  the plants matter: 0.0% of wins still work if nothing grows (limit 25%)
+  PASS  can be won: root 45° at 100%, then vine 62.5° at 45% (3 stars)
+  PASS  not a fluke: that win survives 100.0% of small slips of the thumb (at least 40%)
 
 level09.json (1-9)
   PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 8.8 cm
@@ -98,6 +106,7 @@ level09.json (1-9)
         gourd: wins 0.0%, clears #1 16.3% #2 0.5%
         a shot takes 4.1 s until the next, 6.8 s at the slow end
         2 shots, last one random: 2.4% win
+        difficulty: firing blindly until the seeds run out wins 4.4% of games
   PASS  the plants matter: 0.0% of wins still work if nothing grows (limit 25%)
   PASS  can be won: gourd -17.5° at 35%, then mushroom 37.5° at 80% (3 stars)
   PASS  not a fluke: that win survives 93.8% of small slips of the thumb (at least 40%)
@@ -113,8 +122,9 @@ level10.json (1-10)
         a shot takes 4.1 s until the next, 7.6 s at the slow end
         2 shots, last one random: 0.4% win
         3 shots, last one random: 1.3% win
+        difficulty: firing blindly until the seeds run out wins 2.8% of games
   PASS  the plants matter: 0.0% of wins still work if nothing grows (limit 25%)
   PASS  can be won: mushroom -5° at 80%, then gourd 2.5° at 65%, then vine -12.5° at 95% (3 stars)
   PASS  not a fluke: that win survives 91.7% of small slips of the thumb (at least 40%)
 
-10 levels, ALL PASSED (151 s)
+10 levels, ALL PASSED (286 s)
