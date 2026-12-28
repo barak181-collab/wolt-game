@@ -1,10 +1,10 @@
 // Thumb controls: a stick under the left thumb that steers, pedals under the right one.
 /** Sideways push of the stick, in pixels, to steering from -1 (left) to 1 (right). A small dead middle, gentle near it, full at the rim. */
-export const stickValue = (dx, reach) => { const x = Math.max(-1, Math.min(1, dx / reach)), a = Math.abs(x); return a < .07 ? 0 : Math.sign(x) * ((a - .07) / (1 - .07)) ** 1.3; };
+export const stickValue = (dx, reach) => { const x = Math.max(-1, Math.min(1, dx / reach)), a = Math.abs(x); return a < .07 ? 0 : Math.sign(x) * ((a - .07) / (1 - .07)) ** 1.2; };
 /** Which pedals one finger holds: where it landed and where it is now. Rolling from the gas onto nitro or drift keeps the gas; rolling onto the brake lets it go. */
 export const fingerHolds = (from, at) => !at ? [from] : from === 'gas' && (at === 'nitro' || at === 'handbrake') ? ['gas', at] : [at];
 export function createTouch({ zone, base, knob, pedals, keys }) {
-  const REACH = 46, api = { steer: 0 }, fingers = new Map(); let id = null, cx = 0, cy = 0;
+  const REACH = 54, api = { steer: 0 }, fingers = new Map(); let id = null, cx = 0, cy = 0;
   const show = (dx, dy) => { knob.style.transform = `translate(${dx}px, ${dy}px)`; };
   const place = () => { base.style.left = `${cx}px`; base.style.top = `${cy}px`; };
   const drop = () => { id = null; api.steer = 0; base.classList.remove('on'); base.style.left = base.style.top = ''; show(0, 0); };

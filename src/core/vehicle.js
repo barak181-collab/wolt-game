@@ -41,18 +41,17 @@ function tick(c, i, world, dt) {
   if (c.boosting) a += NITRO * Math.max(0, 1 - f / top);
   if (i.brake > 0) a -= f > .5 ? P.brake * i.brake : f > -REVERSE ? 6 * i.brake : 0; c.braking = i.brake > 0 && f > .5 ? 1 : 0; c.heat = Math.max(0, Math.min(1, (c.heat ?? 0) + ((c.braking || i.handbrake ? Math.max(0, V - 8) * .028 : 0) - .38 * (c.heat ?? 0)) * dt));
   if (i.handbrake) a -= clamp(f, -1, 1) * 5.2; a -= f * (.018 + (1 - surface) * .55) + (i.gas ? 0 : clamp(f, -1, 1) * 1.5);
-  // --- steering: less lock with speed, quicker to unwind than to wind on
-  c.steer = damp(c.steer, i.steer, i.steer && Math.sign(i.steer) === Math.sign(c.steer || i.steer) ? 8 - 2.5 * Math.min(1, V / 45) : 10, dt);
-  /* the stick asks for a share of the grip there is, so half a push is half a turn at any speed; the last bit pushes the front tyres past their best */
-  const limit = lateralLimit(c) * (.6 + .4 * surface), reach = Math.atan(P.wheelbase * limit / Math.max(16, V * V)), angle = clamp(c.steer * (reach + PEAK * (.10 + .34 * c.steer * c.steer * (1 - .75 * Math.min(1, V / 50)))) * P.turn ** .5, -LOCK, LOCK), kin = f * Math.tan(angle) / P.wheelbase, most = limit / Math.max(4, V), want = clamp(kin, -most, most);
+  // --- steering. The stick asks for a share of the turn this speed allows, evenly from the middle to the rim; the car answers at once and does not swing past it
+  c.steer = damp(c.steer, i.steer, 15, dt);
+  const limit = lateralLimit(c) * (1 + .20 * Math.min(1, V / 60) ** 2) /* the air presses a fast car down */ * (.6 + .4 * surface), most = limit / Math.max(4, V), F0 = Math.max(3, Math.abs(f)), want = dir * c.steer * Math.min(most * .97, F0 * Math.tan(LOCK) / P.wheelbase), angle = clamp(dir * want * P.wheelbase / F0 + PEAK * .30 * c.steer ** 3 * P.turn, -LOCK, LOCK);
   // --- does the rear let go?
-  const slip = V > 2 ? Math.atan2(-l, Math.abs(f)) * dir : 0, loose = Math.abs(slip) > .17 && V > 9 && V < 58;
+  const slip = V > 2 ? Math.atan2(-l, Math.abs(f)) * dir : 0, loose = c.setup > .8 && Math.abs(slip) > .17 && V > 9 && V < 58; /* a slide starts when the driver asks for one; only a car set up for drifting also breaks away on the throttle alone */
   if (!c.drifting && V > 8 && f > 0 && ((i.handbrake && Math.abs(c.steer) > .12) || (loose && i.gas > .5 && Math.abs(c.steer) > .12))) c.drifting = true;
   if (c.drifting) c.driftTime += dt; else c.driftTime = 0;
-  if (c.drifting && (V < 6 || f < 0 || (Math.abs(slip) < .09 && Math.abs(c.steer) < .3 && c.driftTime > .35 && !i.handbrake))) c.drifting = false;
+  if (c.drifting && (V < 6 || f < 0 || (Math.abs(slip) < .11 && Math.abs(c.steer) < .5 && c.driftTime > .25 && !i.handbrake))) c.drifting = false;
   if (c.drifting) {
     // the wheel sets an angle to hold; the car swings to it and the assist keeps it from spinning
-    const hold = clamp(c.steer * (.62 + .30 * c.setup) + (i.handbrake ? c.steer * .22 : 0), -1.05, 1.05), curve = f * hold * .55 / Math.max(7, V * .62);
+    const hold = clamp(c.steer * (.62 + .30 * c.setup) * (.55 + .45 * P.slide) + (i.handbrake ? c.steer * .22 : 0), -1.05, 1.05), curve = f * hold * .55 / Math.max(7, V * .62);
     c.yaw = damp(c.yaw, clamp(curve + (hold - slip) * (2.5 + .8 * c.setup) * P.turn, -2.7, 2.7), 7.5, dt);
     const grip = (i.handbrake ? .75 : 1.75 - .55 * c.setup) + (Math.abs(c.steer) < .1 ? 1.6 : 0), side = clamp(-l * grip, -limit, limit); l += side * dt;
     // tyres scrub speed, but power out of the slide keeps most of it alive
@@ -66,9 +65,11 @@ function tick(c, i, world, dt) {
       const tail = 1.10 - .16 * c.setup * P.slide, nose = limit * (1 + shift) * left(stop * .62), rear = limit * (1 - shift) * tail * left(Math.max(push * (.45 + .35 * c.setup), stop * .40));
       const front = -nose * tyre(Math.atan2(l + half * c.yaw, F) - angle), back = -rear * tyre(Math.atan2(l - half * c.yaw, F));
       let y1 = c.yaw + ((front - back) * half / 2 / INERTIA) * dt; const l1 = l + (front + back) / 2 * dt; /* the car's own stability control: catches the tail late, later still on a loose setup */
-      const past = Math.max(0, Math.abs(slip) - .07 - .05 * c.setup); y1 -= y1 * Math.min(1, past * (34 - 20 * c.setup * (i.gas > .5 ? 1 : .3)) * dt) + (y1 - want) * (4.2 - 1.6 * c.setup) * dt; a -= Math.abs(front) / 2 * Math.abs(Math.sin(angle)) * .8;
+      const past = Math.max(0, Math.abs(slip) - .06 - .03 * c.setup); y1 -= y1 * Math.min(1, past * (90 - 35 * c.setup) * dt) + (y1 - want) * (9.5 - 2.5 * c.setup) * P.turn * dt; a -= Math.abs(front) / 2 * Math.abs(Math.sin(angle)) * .8;
       c.yaw = y0 * roll + y1 * (1 - roll); l = l0 * roll + l1 * (1 - roll); }
   }
+  /* full stick and still not enough: the car's own electronics ease the throttle until the bend fits */
+  c.over = damp(c.over ?? 0, !c.drifting && i.gas && V > 20 && Math.abs(i.steer) > .93 ? 1 : 0, 2.2, dt); if (a > 0) a *= 1 - .8 * c.over; a -= 2.6 * c.over;
   f += a * dt; if (!i.gas && !i.brake && Math.abs(f) < .12) f = 0; if (!i.gas && !i.brake && V < .4) l = 0;
   // --- velocity stays put in the world while the body turns under it
   c.vx = s * f + k * l; c.vz = k * f - s * l; c.heading += c.yaw * dt; c.x += c.vx * dt; c.z += c.vz * dt;
