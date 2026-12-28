@@ -1,1 +1,152 @@
-{"shots":[{"kind":"mushroom","angle":25,"power":0.65},{"kind":"mushroom","angle":7.5,"power":0.9}],"afterFirst":"7b21beab"}
+{
+ "1-1": {
+  "shots": [
+   {
+    "kind": "vine",
+    "angle": -20,
+    "power": 0.4
+   }
+  ],
+  "stars": 3,
+  "afterFirst": "dab04846"
+ },
+ "1-2": {
+  "shots": [
+   {
+    "kind": "vine",
+    "angle": -12.5,
+    "power": 0.35
+   }
+  ],
+  "stars": 3,
+  "afterFirst": "9d901b19"
+ },
+ "1-3": {
+  "shots": [
+   {
+    "kind": "mushroom",
+    "angle": 15,
+    "power": 0.75
+   }
+  ],
+  "stars": 3,
+  "afterFirst": "e498561a"
+ },
+ "1-4": {
+  "shots": [
+   {
+    "kind": "mushroom",
+    "angle": 0,
+    "power": 0.85
+   },
+   {
+    "kind": "mushroom",
+    "angle": 45,
+    "power": 0.8
+   }
+  ],
+  "stars": 3,
+  "afterFirst": "4b2704b4"
+ },
+ "1-5": {
+  "shots": [
+   {
+    "kind": "root",
+    "angle": -5,
+    "power": 0.85
+   },
+   {
+    "kind": "root",
+    "angle": 60,
+    "power": 0.95
+   }
+  ],
+  "stars": 3,
+  "afterFirst": "2903b17c"
+ },
+ "1-7": {
+  "shots": [
+   {
+    "kind": "gourd",
+    "angle": -10,
+    "power": 0.45
+   },
+   {
+    "kind": "gourd",
+    "angle": 42.5,
+    "power": 0.9
+   }
+  ],
+  "stars": 3,
+  "afterFirst": "4ae87206"
+ },
+ "1-6": {
+  "shots": [
+   {
+    "kind": "root",
+    "angle": 72.5,
+    "power": 0.85
+   },
+   {
+    "kind": "root",
+    "angle": 30,
+    "power": 0.9
+   }
+  ],
+  "stars": 3,
+  "afterFirst": "2db974fb"
+ },
+ "1-8": {
+  "shots": [
+   {
+    "kind": "gourd",
+    "angle": 45,
+    "power": 0.95
+   },
+   {
+    "kind": "gourd",
+    "angle": 42.5,
+    "power": 0.3
+   }
+  ],
+  "stars": 3,
+  "afterFirst": "d94e83fd"
+ },
+ "1-9": {
+  "shots": [
+   {
+    "kind": "gourd",
+    "angle": -17.5,
+    "power": 0.35
+   },
+   {
+    "kind": "mushroom",
+    "angle": 37.5,
+    "power": 0.8
+   }
+  ],
+  "stars": 3,
+  "afterFirst": "8160f8ba"
+ },
+ "1-10": {
+  "shots": [
+   {
+    "kind": "mushroom",
+    "angle": -5,
+    "power": 0.8
+   },
+   {
+    "kind": "gourd",
+    "angle": 2.5,
+    "power": 0.65
+   },
+   {
+    "kind": "vine",
+    "angle": -12.5,
+    "power": 0.95
+   }
+  ],
+  "stars": 3,
+  "afterFirst": "7fdc234e"
+ }
+}

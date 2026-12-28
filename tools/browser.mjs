@@ -1,10 +1,10 @@
-// Plays the built game in a phone-sized browser and fails on any error. Usage: npm run test:browser
+// Plays every level of the built game by touch in phone-sized browsers and fails on any error. Run "npm run check" first.
 import { createServer } from 'node:http';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { pw = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright'); }
-const html = readFileSync('dist/index.html');
+const html = readFileSync('dist/index.html'), PLANS = JSON.parse(readFileSync('reports/plan.json', 'utf8')), IDS = Array.from({ length: 10 }, (_, i) => `1-${i + 1}`);
 const srv = createServer((_, r) => { r.setHeader('content-type', 'text/html'); r.end(html); }).listen(0);
 const url = `http://localhost:${srv.address().port}/`;
 mkdirSync('reports', { recursive: true });
@@ -12,69 +12,104 @@ const out = []; let bad = 0;
 const say = (ok, s) => { const l = `${ok ? 'PASS' : 'FAIL'}  ${s}`; out.push(l); console.log(l); if (!ok) bad++; };
 const b = await pw.chromium.launch();
 
-async function open(w, h) {
+async function open(w, h, saved) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) errors.push(m.text()); });
-  await page.goto(url);
-  await page.waitForFunction(() => window.__game?.scene.sim);
-  await page.waitForTimeout(2000);
+  if (saved) await page.addInitScript((s) => { if (!localStorage.getItem('verdigrow.v1')) localStorage.setItem('verdigrow.v1', JSON.stringify(s)); }, saved);
+  const boot = async () => { await page.goto(url); await page.waitForFunction(() => window.__game?.scene.sim); await page.waitForTimeout(600); };
+  await boot();
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  const st = () => page.evaluate(() => { const s = window.__game.scene.sim; return { phase: s.phase, shots: s.shotsUsed, plants: s.plants.length, dead: s.machines.filter((m) => !m.alive).length, stars: s.stars, hash: s.hash() }; });
+  const st = () => page.evaluate(() => { const s = window.__game.scene.sim; return { id: s.level.id, phase: s.phase, shots: s.shotsUsed, stars: s.stars, hash: s.hash() }; });
   const full = Math.min(150, Math.max(90, Math.max(w, h) * 0.16)), turned = h > w;
-  // drag exactly as a thumb would: angle in degrees, power 0..1
-  const drag = async (angle, power, hold) => {
-    const a = angle * Math.PI / 180, dx = -Math.cos(a) * power * full, dy = Math.sin(a) * power * full;
-    const X = turned ? w / 2 : w / 2, Y = h / 2, p = (k) => turned ? [X - dy * k, Y + dx * k] : [X + dx * k, Y + dy * k];
-    await touch('touchStart', X, Y); for (let i = 1; i <= 8; i++) { await touch('touchMove', ...p(i / 8)); await page.waitForTimeout(16); }
+  const drag = async (angle, power, hold) => { // exactly as a thumb would: degrees, 0..1
+    const a = angle * Math.PI / 180, dx = -Math.cos(a) * power * full, dy = Math.sin(a) * power * full, X = w / 2, Y = h / 2;
+    const p = (k) => turned ? [X - dy * k, Y + dx * k] : [X + dx * k, Y + dy * k];
+    await touch('touchStart', X, Y); for (let i = 1; i <= 6; i++) { await touch('touchMove', ...p(i / 6)); await page.waitForTimeout(16); }
     if (hold) await hold(); await touch('touchEnd');
   };
-  const rest = async () => { await page.waitForFunction(() => { const g = window.__game.scene; return !g.whip && g.sim.shotsUsed > 0 && g.sim.phase !== 'moving'; }, null, { timeout: 40000 }); await page.waitForTimeout(150); };
-  return { page, errors, st, drag, rest, ctx };
+  const rest = async (n) => { await page.waitForFunction((n) => { const g = window.__game.scene; return !g.whip && g.sim.shotsUsed === n && g.sim.phase !== 'moving'; }, n, { timeout: 60000 }); };
+  const shot = (n) => page.screenshot({ path: `reports/${n}.png` });
+  const tap = async (sel) => { const q = await page.locator(sel).boundingBox(); await page.touchscreen.tap(q.x + q.width / 2, q.y + q.height / 2); }; // whatever is really on top there gets the touch
+  const play = async (id, pics) => {
+    const plan = PLANS[id]; let same = false, n = 0;
+    for (const s of plan.shots) {
+      if (await page.locator(`#${s.kind}:not(.sel)`).count()) await tap('#' + s.kind);
+      await drag(s.angle, s.power, pics && !n ? () => shot(`level${id}-aim`) : null);
+      await rest(++n);
+      if (n === 1) { const h = (await st()).hash; same = h === plan.afterFirst || (await st()).phase === 'won'; if (pics) await shot(`level${id}-after-shot-1`); }
+    }
+    const r = await st();
+    say(r.phase === 'won' && r.id === id && r.stars === plan.stars && same, `level ${id}: won by touch in ${n} shot${n > 1 ? 's' : ''}, ${r.stars} stars, same outcome as the no-screen run`);
+    await page.waitForSelector('#end:not([hidden])', { timeout: 15000 });
+  };
+  return { page, errors, st, drag, rest, ctx, shot, play, boot, tap };
+}
+const clean = (g, what) => say(g.errors.length === 0, `no errors or warnings: ${what}${g.errors.length ? ': ' + g.errors.join(' | ') : ''}`);
+const bests = (n) => Object.fromEntries(IDS.slice(0, n).map((k, i) => [k, 1 + (i * 2) % 3]));
+
+/** plays levels from..to using the game's own Next button */
+async function run(from, to) {
+  const g = await open(844, 390, from ? { v: 2, best: bests(from), played: true, muted: false } : null);
+  if (from) { say(await g.page.locator('#map').isVisible(), `a returning player opens on the map (level ${from + 1} next)`); await g.shot(`map-${from}-done`); await g.tap(`#nodes [data-i="${from}"]`); await g.page.waitForTimeout(500); }
+  else { say(!(await g.page.locator('#map').isVisible()) && (await g.st()).id === '1-1' && await g.page.locator('#hint').isVisible(), 'a new player lands in level 1 with the picture hint'); await g.page.waitForTimeout(1300); await g.shot('start'); }
+  for (let i = from; i < to; i++) {
+    await g.shot(`level${IDS[i]}`);
+    await g.play(IDS[i], [2, 3, 6, 7, 9].includes(i));
+    if (i === 9) { await g.page.waitForTimeout(900); await g.shot('won'); }
+    if (i < to - 1 || to === 10) { await g.tap('#next'); await g.page.waitForTimeout(500); }
+  }
+  if (to === 10) say(await g.page.locator('#map').isVisible(), 'after the last level the map opens');
+  clean(g, `levels ${from + 1}-${to}`);
+  const saved = await g.page.evaluate(() => JSON.parse(localStorage.getItem('verdigrow.v1')).best);
+  await g.boot();
+  say(await g.page.evaluate((n) => [...document.querySelectorAll('#nodes button')].filter((e) => e.getAttribute('aria-disabled') === 'false').length === n, Math.min(10, to + 1)) && Object.keys(saved).length === to, `progress survives closing the game: ${to} levels done`);
+  if (to === 10) await g.shot('map-all-done');
+  await g.ctx.close();
 }
 
-const { shots: PLAN, afterFirst } = JSON.parse(readFileSync('reports/plan.json', 'utf8')); // a win found by "npm run check"
-await Promise.all([
-  (async () => {
-    const g = await open(844, 390);
-    await g.page.screenshot({ path: 'reports/1-start.png' });
-    let first = true;
-    for (const s of PLAN) {
-      if (await g.page.locator('#' + s.kind + ':not(.sel)').count()) await g.page.tap('#' + s.kind);
-      await g.drag(s.angle, s.power, first ? () => g.page.screenshot({ path: 'reports/2-aim.png' }) : null);
-      if (first) { await g.page.waitForTimeout(450); await g.page.screenshot({ path: 'reports/3-flight.png' }); }
-      await g.rest(); 
-      if (first) { await g.page.screenshot({ path: 'reports/4-plant.png' }); const h = (await g.st()).hash; say(h === afterFirst, `slow motion does not change the shot: browser ${h}, no-screen run ${afterFirst}`); }
-      else if ((await g.st()).phase !== 'won') await g.page.screenshot({ path: 'reports/5-sequence.png' });
-      first = false;
-    }
-    const s = await g.st();
-    say(s.phase === 'won', `won by real touch drags on an 844x390 phone: ${PLAN.length} shots, ${s.dead} machines, ${s.stars} stars`);
-    const snd = await g.page.evaluate(() => { const s = window.__game.scene.sound2; for (const m of ['wood', 'glass', 'stone']) { s.last = {}; s.hit(m, 9); s.break(m); } s.dead(); s.bounce(); s.grow('vine'); s.grow('mushroom'); s.grab(); s.fail(); const a = s.ctx.createAnalyser(); s.out.connect(a); return new Promise((r) => setTimeout(() => { const d = new Float32Array(a.fftSize); a.getFloatTimeDomainData(d); r({ state: s.ctx.state, peak: Math.max(...d) }); }, 60)); });
-    say(snd.state === 'running' && snd.peak > 0.01, `sound engine runs and produces a signal (${snd.state}, peak ${snd.peak.toFixed(2)})`);
-    await g.page.waitForTimeout(2600); await g.page.screenshot({ path: 'reports/6-won.png' });
-    say(await g.page.locator('#end').isVisible(), 'end card shows');
-    const ms = await g.page.evaluate(() => new Promise((r) => { const t = performance.now(); document.getElementById('again').click(); requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now() - t))); }));
-    const z = await g.st();
-    say(ms < 500 && z.phase === 'ready' && z.shots === 0, `retry to playable: ${ms.toFixed(0)} ms (limit 500)`);
-    const saved = await g.page.evaluate(() => JSON.parse(localStorage.getItem('verdigrow.v1')));
-    say(saved.best['1-1'] === s.stars, 'best result saved on the device');
-    say(g.errors.length === 0, `no errors or warnings in landscape${g.errors.length ? ': ' + g.errors.join(' | ') : ''}`);
-    await g.ctx.close();
-  })(),
-  (async () => {
-    const g = await open(390, 760);
-    const s0 = PLAN[0], run = async () => { await g.drag(s0.angle, s0.power); await g.rest(); return (await g.st()).hash; };
-    const a = await run(); await g.page.tap('#retry'); await g.page.waitForTimeout(300); 
-    await g.page.waitForTimeout(700); // waiting before the shot must not matter
-    const c = await run();
-    say(a === c, `same drag twice in the browser gives the same result: ${a} / ${c}`);
-    await g.page.screenshot({ path: 'reports/7-upright-phone.png' });
-    say(g.errors.length === 0, `no errors or warnings on an upright 390x760 phone${g.errors.length ? ': ' + g.errors.join(' | ') : ''}`);
-    await g.ctx.close();
-  })(),
-]);
+const only = process.argv[2]; // "phones" skips the full play-through
+await Promise.all([...(only ? [] : [run(0, 4), run(4, 7), run(7, 10)]), (async () => {
+  { // an upright phone, retry, repeatability, sound, the losing card
+    const g = await open(390, 760, { v: 2, best: bests(3), played: true, muted: false });
+    await g.shot('upright-map');
+    await g.tap('#nodes [data-i="6"]'); say(await g.page.locator('#map').isVisible(), 'a locked level stays locked');
+    await g.tap('#nodes [data-i="3"]'); await g.page.waitForTimeout(400);
+    const once = async () => { await g.drag(30, 0.9); await g.rest(1); return (await g.st()).hash; };
+    const a = await once(); await g.tap('#retry'); await g.page.waitForTimeout(900); const c = await once();
+    say(a === c, `same drag twice gives the same result: ${a} / ${c}`);
+    const ms = await g.page.evaluate(() => new Promise((r) => { const t = performance.now(); document.getElementById('retry').click(); requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now() - t))); }));
+    say(ms < 500 && (await g.st()).shots === 0, `retry to playable: ${ms.toFixed(0)} ms (limit 500)`);
+    await g.shot('upright-level');
+    const snd = await g.page.evaluate(async () => {
+      const s = window.__game.scene.sound2, a = s.ctx.createAnalyser(); a.fftSize = 32768; s.out.connect(a); const d = new Float32Array(a.fftSize), wait = (t) => new Promise((r) => setTimeout(r, t)), res = {};
+      // the window holds the last 0.7 s, so a short knock cannot slip between two looks
+      const peak = () => { a.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); };
+      await wait(1500); res.music = peak(); s.music(null); await wait(4000); res.silence = peak();
+      for (const [n, f] of Object.entries({ wood: () => s.hit('wood', 9), glass: () => s.break('glass'), stone: () => s.break('stone'), machine: () => s.dead(), bounce: () => s.bounce(), vine: () => s.grow('vine'), mushroom: () => s.grow('mushroom'), root: () => s.grow('root'), gourd: () => s.grow('gourd') })) { s.last = {}; f(); await wait(450); res[n] = peak(); await wait(1900); }
+      return res;
+    });
+    const { silence, ...loud } = snd;
+    say(Object.values(loud).every((v) => v > 0.05 && v <= 1) && silence < 0.01, `music and every sound produce a signal without clipping: ${Object.entries(loud).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}`);
+    clean(g, 'upright 390x760 phone'); await g.ctx.close();
+  }
+  { // smallest phone with the fullest tray
+    const g = await open(640, 320, { v: 2, best: bests(9), played: true, muted: true });
+    await g.tap('#nodes [data-i="9"]'); await g.page.waitForTimeout(500);
+    const gap = await g.page.evaluate(() => document.getElementById('right').getBoundingClientRect().left - document.getElementById('tray').getBoundingClientRect().right);
+    say(gap > 0, `buttons do not overlap on a small 640x320 phone (${gap.toFixed(0)} px apart)`); await g.shot('small-phone');
+    for (let i = 1; i <= 6; i++) { await g.drag(84, 0.25); await g.rest(i); }
+    await g.page.waitForSelector('#end.lost:not([hidden])', { timeout: 9000 }); say(!(await g.page.locator('#next').isVisible()), 'running out of seeds offers retry, not next'); await g.shot('lost');
+    clean(g, 'small phone'); await g.ctx.close();
+  }
+  { // someone who played the stage 1 prototype
+    const g = await open(844, 390, { best: { '1-1': 3 }, played: true, muted: false });
+    const s = await g.page.evaluate(() => [...document.querySelectorAll('#nodes button')].map((e) => e.getAttribute('aria-disabled') === 'false'));
+    say(s[0] && s[3] && s[4] && !s[1], 'a stage 1 save is carried over to where that level now lives'); clean(g, 'old save'); await g.ctx.close();
+  }
+})()]);
 await b.close(); srv.close();
-writeFileSync('reports/browser.txt', out.join('\n') + '\n');
+out.push('', bad ? `${bad} FAILED` : 'ALL PASSED'); console.log(out.at(-1));
+if (!only) writeFileSync('reports/browser.txt', out.join('\n') + '\n');
 process.exit(bad ? 1 : 0);

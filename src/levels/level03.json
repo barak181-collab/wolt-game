@@ -1,0 +1,23 @@
+{
+  "id": "1-3",
+  "theme": "dawn",
+  "world": {"width": 25, "height": 11},
+  "launcher": {"x": 3.6, "y": 3.2},
+  "seeds": {"mushroom": 4},
+  "first": "mushroom",
+  "teaches": "mushroom",
+  "stars": {"three": 2, "two": 3},
+  "grown": [
+    {"kind": "mushroom", "x": 14.5}
+  ],
+  "blocks": [
+    {"mat": "stone", "x": 22, "y": 0.9, "w": 1.9, "h": 1.8},
+    {"mat": "stone", "x": 22, "y": 2.6, "w": 1.6, "h": 1.6},
+    {"mat": "stone", "x": 22, "y": 3.9, "w": 1.4, "h": 1.0},
+    {"mat": "wood", "x": 22.2, "y": 4.6, "w": 4.0, "h": 0.4},
+    {"mat": "wood", "x": 23.9, "y": 6.1, "w": 0.4, "h": 2.6}
+  ],
+  "machines": [
+    {"x": 22, "y": 5.3, "look": 2}
+  ]
+}

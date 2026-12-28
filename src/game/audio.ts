@@ -1,4 +1,14 @@
 /** Every sound is synthesised here; no audio files. */
+import type { SeedKind } from '../sim/types';
+export type Mood = 'dawn' | 'noon' | 'dusk' | 'map';
+/** semitones from middle C */
+const MOODS: Record<Mood, { bpm: number; chords: number[][]; scale: number[] }> = {
+  map: { bpm: 88, chords: [[-7, 0, 4], [-3, 0, 4], [-10, -3, 2], [-5, -1, 2]], scale: [0, 2, 4, 7, 9, 12, 14] },
+  dawn: { bpm: 80, chords: [[-12, -5, -1], [-8, -5, 2], [-7, -3, 0], [-10, -5, -1]], scale: [-1, 2, 4, 7, 9, 11, 14] },
+  noon: { bpm: 96, chords: [[-10, -3, 2], [-5, -1, 2], [-3, 1, 4], [-5, -1, 6]], scale: [2, 4, 6, 9, 11, 14, 16] },
+  dusk: { bpm: 72, chords: [[-3, 0, 4], [-7, 0, 5], [-12, -5, 0], [-8, -5, -1]], scale: [-3, 0, 2, 4, 7, 9, 12] },
+};
+const note = (n: number) => 261.63 * Math.pow(2, n / 12);
 type Mat = 'wood' | 'glass' | 'stone' | 'ground' | 'machine';
 
 export class Sound {
@@ -8,6 +18,8 @@ export class Sound {
   private tone!: BiquadFilterNode;
   private noise!: AudioBuffer;
   private last: Record<string, number> = {};
+  private band!: GainNode;
+  private tune: { mood: Mood; next: number; beat: number } | null = null;
 
   /** Browsers only allow sound after a touch. */
   unlock(): void {
@@ -23,10 +35,49 @@ export class Sound {
       this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      // a little glasshouse echo so nothing sounds bare
+      const ir = c.createBuffer(2, Math.floor(c.sampleRate * 1.3), c.sampleRate), wet = c.createGain(), room = c.createConvolver();
+      for (let ch = 0; ch < 2; ch++) { const q = ir.getChannelData(ch); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / q.length, 3.2); }
+      room.buffer = ir; wet.gain.value = 0.16; this.tone.connect(room); room.connect(wet); wet.connect(comp);
+      this.band = c.createGain(); this.band.gain.value = 0.5; this.band.connect(this.tone);
+      setInterval(() => this.compose(), 120);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) void c.suspend(); else void c.resume().catch(() => {}); });
     }
     if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
   }
   setMuted(m: boolean): void { this.muted = m; if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.02); }
+  /** Soft generated music. Each time of day has its own chords; the melody is never quite the same twice. */
+  music(mood: Mood | null): void { this.tune = mood ? { mood, next: 0, beat: this.tune?.beat ?? 0 } : null; }
+  private compose(): void {
+    const c = this.ctx, t = this.tune;
+    if (!c || !t || this.muted || c.state !== 'running') return;
+    if (t.next < c.currentTime) t.next = c.currentTime + 0.1;
+    const M = MOODS[t.mood], step = 60 / M.bpm / 2;
+    while (t.next < c.currentTime + 0.35) {
+      const bar = Math.floor(t.beat / 8), at = t.beat % 8, chord = M.chords[bar % M.chords.length];
+      if (at === 0) for (const n of chord) this.pad(note(n), t.next, step * 8.6);
+      if (at === 0 || (at === 5 && bar % 2)) this.pluck(note(chord[0] - 12), t.next, 0.16, 0.9);
+      // a phrase of eight bars: busy, then room to breathe
+      const busy = bar % 8 < 6 ? [0.75, 0.15, 0.5, 0.35, 0.6, 0.2, 0.5, 0.25][at] : 0.12;
+      if (Math.random() < busy) { const scale = M.scale, i = Math.floor(Math.abs(Math.sin(bar * 1.7 + at * 0.9)) * scale.length); this.pluck(note(scale[Math.min(scale.length - 1, i)] + (Math.random() < 0.2 ? 12 : 0)), t.next + Math.random() * 0.012, 0.1 + (at % 4 ? 0 : 0.04), 0.7); }
+      t.next += step; t.beat++;
+    }
+  }
+  private pluck(f: number, t: number, vol: number, dur: number): void {
+    const c = this.ctx!;
+    for (const [m, v, d] of [[1, 1, 1], [2, 0.18, 0.5], [5.4, 0.1, 0.12]]) {
+      const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f * m;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur * d);
+      o.connect(g); g.connect(this.band); o.start(t); o.stop(t + dur * d + 0.02);
+    }
+  }
+  private pad(f: number, t: number, dur: number): void {
+    const c = this.ctx!, g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.045, t + dur * 0.35); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    for (const k of [0.997, 1.003]) { const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f * k; o.connect(lp); o.start(t); o.stop(t + dur + 0.05); }
+    lp.connect(g); g.connect(this.band);
+  }
+
   /** Muffle the world while time is slow. */
   slow(on: boolean): void { if (this.ctx) this.tone.frequency.setTargetAtTime(on ? 900 : 18000, this.ctx.currentTime, on ? 0.03 : 0.12); }
 
@@ -80,8 +131,10 @@ export class Sound {
     [659, 880, 1319].forEach((f, i) => this.osc('sine', f, f, 0.4, 0.2, 0.16 + i * 0.08));
   }
   bounce(): void { if (this.ready('bounce', 0.05)) { this.osc('sine', 150, 620, 0.26, 0.6); this.osc('triangle', 300, 1100, 0.18, 0.18, 0.03); } }
-  grow(kind: 'vine' | 'mushroom'): void {
+  grow(kind: SeedKind): void {
     if (!this.ready('grow', 0.05)) return;
+    if (kind === 'root') { this.osc('sawtooth', 48, 105, 0.95, 0.42); this.hiss('lowpass', 180, 620, 1, 1, 0.6); for (let i = 0; i < 6; i++) this.osc('triangle', 120 + i * 26, 100 + i * 24, 0.08, 0.22, 0.1 + i * 0.13); return; }
+    if (kind === 'gourd') { for (let i = 0; i < 7; i++) this.osc('sine', 170 + i * 34, 250 + i * 46, 0.1, 0.32, i * 0.09); this.osc('sine', 90, 60, 0.5, 0.4, 0.62); return; }
     const n = kind === 'vine' ? [294, 370, 440, 587, 740] : [196, 247, 392];
     n.forEach((f, i) => this.osc(kind === 'vine' ? 'triangle' : 'sine', f, f * 1.03, 0.2, 0.22, i * 0.055));
   }
