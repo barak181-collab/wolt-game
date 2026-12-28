@@ -1,0 +1,11 @@
+level01.json (1-1)
+  PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 7.75 cm
+  PASS  same shots, same result: 40/40 three-shot games identical to the last bit (40 different outcomes)
+  PASS  single shots that win: 0/1290 = 0.0% (10% limit starts at level 4)
+        vine: 0/645 win, 230 clear some machines
+        mushroom: 0/645 win, 104 clear some machines
+        2 shots, last one random: 10/1500 win = 0.7%
+  PASS  can be won, 3 stars: mushroom 25° at 65%, then mushroom 7.5° at 90%
+  PASS  another phone's maths, same result: 35/35 identical
+
+ALL PASSED

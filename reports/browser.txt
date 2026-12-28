@@ -1,0 +1,9 @@
+PASS  slow motion does not change the shot: browser 7b21beab, no-screen run 7b21beab
+PASS  won by real touch drags on an 844x390 phone: 2 shots, 2 machines, 3 stars
+PASS  sound engine runs and produces a signal (running, peak 0.47)
+PASS  end card shows
+PASS  same drag twice in the browser gives the same result: bb5b464f / bb5b464f
+PASS  retry to playable: 50 ms (limit 500)
+PASS  best result saved on the device
+PASS  no errors or warnings in landscape
+PASS  no errors or warnings on an upright 390x760 phone

@@ -1,0 +1,24 @@
+{
+  "name": "verdigrow",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "check": "tsx tools/check.ts",
+    "test:browser": "node tools/browser.mjs",
+    "test": "npm run build && npm run check && npm run test:browser"
+  },
+  "dependencies": {
+    "phaser": "^4.3.0",
+    "planck": "^1.5.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
