@@ -7,6 +7,8 @@ const KERB = .15, REVERSE = 11, LOCK = .58, NITRO = 9.5;
 /* slip angle where a tyre grips best (about 6 degrees), and how lazily the body turns, in m2 */ const PEAK = .105, INERTIA = 1.55;
 /** sideways push of a tyre, -1..1, by slip angle: rises steeply, peaks, then lets go a little */
 export const tyre = a => { const x = Math.abs(a) / PEAK, v = x < 1 ? x * (1.5 - .5 * x * x) : 1 - .22 * (1 - Math.exp(-(x - 1) * .8)); return Math.sign(a) * v; };
+/** 1 for a sound car, down to .86 with the whole nose pushed in; light knocks cost nothing */
+export const health = c => { const d = c.dents; return d ? 1 - .14 * clamp((Math.max(d[0], d[1]) - .4) / .6, 0, 1) : 1; };
 const STEP = 1 / 120, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
 export const createCar = (x, z, heading, setup = .5, spec = SPEC) => ({
@@ -35,7 +37,7 @@ function tick(c, i, world, dt) {
   // --- driveline
   c.throttle = damp(c.throttle, i.gas, 9, dt); c.boosting = !!i.nitro && c.nitro > 0 && i.gas > 0 && f > 4; c.nitro = clamp(c.nitro + (c.boosting ? -dt / (3.4 * (c.tank ?? 1)) : (c.drifting ? .16 : .035) * dt), 0, 1); if (c.shift > 0) c.shift -= dt;
   const top = (c.boosting ? P.top + 12 : P.top) + c.draft * 5; let a = 0;
-  if (i.gas > 0) a += (f < -.5 ? P.brake * i.gas : c.throttle * P.push * (c.power ?? 1) * (1 - (Math.max(0, f) / top) ** 1.7) * (c.shift > 0 ? .35 : 1)); if (i.gas > 0 && f > 0) a += c.draft * 2.6; if (c.launch > 0) { c.launch -= dt; a += 4.5 * i.gas; } else if (c.launch < 0) { c.launch = Math.min(0, c.launch + dt); a *= .55; }
+  if (i.gas > 0) a += (f < -.5 ? P.brake * i.gas : c.throttle * P.push * (c.power ?? 1) * health(c) * (1 - (Math.max(0, f) / top) ** 1.7) * (c.shift > 0 ? .35 : 1)); if (i.gas > 0 && f > 0) a += c.draft * 2.6; if (c.launch > 0) { c.launch -= dt; a += 4.5 * i.gas; } else if (c.launch < 0) { c.launch = Math.min(0, c.launch + dt); a *= .55; }
   if (c.boosting) a += NITRO * Math.max(0, 1 - f / top);
   if (i.brake > 0) a -= f > .5 ? P.brake * i.brake : f > -REVERSE ? 6 * i.brake : 0; c.braking = i.brake > 0 && f > .5 ? 1 : 0; c.heat = Math.max(0, Math.min(1, (c.heat ?? 0) + ((c.braking || i.handbrake ? Math.max(0, V - 8) * .028 : 0) - .38 * (c.heat ?? 0)) * dt));
   if (i.handbrake) a -= clamp(f, -1, 1) * 5.2; a -= f * (.018 + (1 - surface) * .55) + (i.gas ? 0 : clamp(f, -1, 1) * 1.5);
@@ -90,7 +92,7 @@ function unwedge(c, h, i, dt) {
   if (!c.wedge) { const side = h ? k * h.nx - s * h.nz : 1; c.free = Math.abs(i.steer) > .2 ? Math.sign(i.steer) : Math.sign(side) || 1; } c.wedge = (c.wedge ?? 0) + dt; if (c.wedge < .12) return;
   if (c.wedge > 1.4) { c.wedge = .1; c.back = .7; return; } c.heading += c.free * 1.9 * dt; if (h) { const out = Math.min(2.2, c.wedge * 2.5); c.x += h.nx * out * dt; c.z += h.nz * out * dt; }
 }
-/** Marks a blow on the bodywork. `dents` holds 0..1 for: front left, front right, rear left, rear right, left door, right door. (nx, nz) points from the obstacle to the car. Looks only: a dented car drives as before. */
+/** Marks a blow on the bodywork. `dents` holds 0..1 for: front left, front right, rear left, rear right, left door, right door. (nx, nz) points from the obstacle to the car. A badly crushed nose also costs the engine some of its pull: see health(). */
 export function dent(c, nx, nz, hard) {
   if (hard < .4) return; const s = Math.sin(c.heading), k = Math.cos(c.heading), f = -(nx * s + nz * k), l = -(nx * k - nz * s), d = c.dents ??= [0, 0, 0, 0, 0, 0], door = l > 0 ? 4 : 5;
   if (hard < 3) { /* rubbing along something only scratches */ if (Math.abs(f) < .5) d[door] = Math.max(d[door], Math.min(.28, d[door] + .004)); return; }

@@ -8,6 +8,7 @@ export function createPolice(city, nav, world) {
   /** a hard enough knock, or a few, and a patrol car is out of the chase */
   const hit = (u, force) => { if (!u.live || u.out > 0 || force < 7) return false; u.dent += force; if (u.dent < HEAT.wreck) return false; u.out = 9; events.push({ type: 'takedown', x: u.car.x, z: u.car.z }); return true; };
   return { units, state, events, stop, hit,
+    /** a workshop helped: a level less heat, and out of sight it is nearly over */ cool() { if (!state.active) return; state.heat = Math.max(1, state.heat - 1); if (!state.seen) state.lost = Math.max(state.lost, HEAT.escape - 1); },
     /** amount in heat levels; the first full level starts a pursuit */
     provoke(amount) { state.heat = Math.min(HEAT.max, state.heat + amount); if (!state.active && state.heat >= 1) { state.active = true; state.time = state.lost = 0; events.push({ type: 'pursuit' }); } },
     update(dt, me, bodies = []) {

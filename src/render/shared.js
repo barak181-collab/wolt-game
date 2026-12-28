@@ -1,7 +1,7 @@
 // Uniforms and lighting functions every surface uses. Colour is linear HDR; alpha carries "how much of this may bloom".
 import * as THREE from 'three';
 export const G = {
-  uTime: { value: 0 }, uLight: { value: null }, uLightBox: { value: new THREE.Vector4() }, uEnv: { value: null }, uEnvWas: { value: null }, uEnvMix: { value: 1 }, uEnvOn: { value: 1 }, uNoise: { value: null }, uTexA: { value: null }, uTexB: { value: null }, uPropA: { value: null }, uPropB: { value: null },
+  uTime: { value: 0 }, uLight: { value: null }, uLightBox: { value: new THREE.Vector4() }, uEnv: { value: null }, uEnvWas: { value: null }, uEnvMix: { value: 1 }, uEnvOn: { value: 1 }, uNoise: { value: null }, uTexA: { value: null }, uShop: { value: null }, uTexB: { value: null }, uPropA: { value: null }, uPropB: { value: null },
   uHeadPos: { value: new THREE.Vector3() }, uHeadDir: { value: new THREE.Vector3(0, 0, 1) }, uHead: { value: 0 }, uCars: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, 0)) }, uCop: { value: new THREE.Vector4(0, -99, 0, 0) }, uCopCol: { value: new THREE.Color(0, 0, 0) },
   uGlow: { value: new THREE.Color(0, 0, 0) }, uMe: { value: new THREE.Vector4() }, uLamps: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -99, 0, 0)) }, uLampK: { value: new Array(8).fill(0) }, uShow: { value: 0 }, uFast: { value: 0 }, uShow: { value: 0 },
 };

@@ -11,6 +11,8 @@ node tools/shots.mjs shots            # screenshots of every scene
 node tools/play.mjs --part=live       # real key presses in a browser (also: events, tiers)
 node tools/black.mjs                  # no shown frame may be black while the resolution adapts
 node tools/nan.mjs                    # looks for broken pixels in the HDR buffer
+node tools/shops.mjs shots/shops      # every kind of shop from the road, sign and interior together
+node tools/pits.mjs shots/pits        # drives past every workshop: repair, nitro, police
 ```
 
 `src/core` is the game with no rendering and is what the tests cover. `src/render` draws it. `tools` rebuilds `public/assets` from its sources (see CREDITS.md).
