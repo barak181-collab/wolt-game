@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 // spokes: [centre angle at the hub, at the rim (degrees)], half width at the hub and at the rim, material (10 silver, 11 dark). Radius is 1
 const five = L => Array.from({ length: 5 }, (_, i) => L.map(([a, b]) => [a + i * 72, b + i * 72])).flat(), ring = n => Array.from({ length: n }, (_, i) => [i * 360 / n, i * 360 / n]);
-const STYLES = { z370: [five([[-9, -11], [9, 11]]), .040, .046, 10], gt86: [ring(10), .036, .044, 10], s2000: [five([[0, 0]]), .085, .120, 10], m4: [five([[-7, -15], [7, 15]]), .040, .050, 11], patrol: [five([[0, 0]]), .100, .135, 11], traffic: [ring(7), .060, .080, 10] };
+const STYLES = { z370: [five([[-9, -11], [9, 11]]), .040, .046, 10], gt86: [ring(10), .036, .044, 10], s2000: [five([[0, 0]]), .085, .120, 10], m4: [five([[-7, -15], [7, 15]]), .040, .050, 11], gtr: [ring(7), .052, .074, 11], patrol: [five([[0, 0]]), .100, .135, 11], traffic: [ring(7), .060, .080, 10] };
 export function wheelGeometry(style, r, width, seg, detail = 2) {
   const [spokes, w0, w1, rim] = STYLES[style], pos = [], nor = [], info = [], idx = [], h = width / 2 / r, D = Math.PI / 180;
   const tri = (a, b, c) => { const p = [a, b, c].map(i => pos.slice(i * 3, i * 3 + 3)), u = p[1].map((v, i) => v - p[0][i]), v = p[2].map((x, i) => x - p[0][i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], m = [0, 1, 2].map(i => nor[a * 3 + i] + nor[b * 3 + i] + nor[c * 3 + i]); if (Math.hypot(...n) > 1e-10) n[0] * m[0] + n[1] * m[1] + n[2] * m[2] >= 0 ? idx.push(a, b, c) : idx.push(a, c, b); };

@@ -31,3 +31,4 @@ body.touch #goals2 { display: none; }
 @media (max-width: 620px) { #chart:not([hidden]) { grid-template: 46% 54% / 100%; } #city { grid-area: 1 / 1; } #side { grid-area: 2 / 1; } body.touch #guide { top: 190px; } }
 #result { animation: settle .45s 1.15s both; } @keyframes settle { from { opacity: 0; visibility: hidden; transform: translateX(26px); } to { opacity: 1; visibility: visible; transform: none; } } @media (prefers-reduced-motion: reduce) { #result { animation-duration: .01s; } }
 #hud.quiet > * { opacity: 0; pointer-events: none; transition: opacity .4s; }
+@media (max-height: 430px) { #title #credit { font-size: 11px; line-height: 1.35; max-width: 66ch; } }

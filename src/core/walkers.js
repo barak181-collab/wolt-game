@@ -1,5 +1,9 @@
 // People on the pavements. Each walks up and down a clear stretch of one side of a block, and gets out of the way of cars.
 import { SIDEWALK } from './city.js'; import { createRng, hashSeed } from './rng.js'; import { SpatialGrid } from './geometry.js';
+/** who somebody is: 0-3 women, 4-9 men, in the order of public/assets/people.json */
+export const whoOf = look => Math.floor((look * 17 - Math.floor(look * 17)) * 10) % 10;
+/** metres in one full walking or running step cycle, as the recorded movements cover them, so that no foot slides */
+export const STRIDE = { f: [1.46, 2.12], m: [1.21, 2.11] };
 const BUSY = { downtown: 3, neon: 4, residential: 1.4, industrial: .5 }, INSET = 3.2, ROOM = 2.1;
 export function createWalkers(city) {
   const grid = new SpatialGrid(16), all = []; for (const p of city.props) grid.insert(p.x - 1, p.z - 1, p.x + 1, p.z + 1, p);
@@ -22,7 +26,7 @@ export function createWalkers(city) {
         // jump clear of any car on the pavement: nobody is ever run over
         for (const c of cars) { const dx = px - c.x, dz = pz - c.z; if (Math.abs(dx) > 9 || Math.abs(dz) > 9) continue; /* a car tearing past stops them in their tracks, and they turn to look at it */ if ((c.speed ?? 0) > 17 && !w.flee) { w.alarm = 1; w.stop = Math.max(w.stop, 1.1); w.face = Math.atan2(-dx, -dz); } const s = Math.sin(c.heading), k = Math.cos(c.heading), f = dx * s + dz * k, q = dx * k - dz * s, ahead = 2.6 + Math.min(4, (c.speed ?? 0) * .22); if (f < -3 || f > ahead || Math.abs(q) > ROOM) continue; const g = q >= 0 ? 1 : -1, push = Math.min(ROOM - Math.abs(q), Math.abs(f) < 2.9 ? 9 : 7.5 * dt); px += k * g * push; pz -= s * g * push; ran = true; }
         if (ran) { w.off[0] = px - bx; w.off[1] = pz - bz; if (!w.ran) this.scared++; } else { const f = Math.exp(-1.1 * dt); w.off[0] *= f; w.off[1] *= f; } w.ran = ran;
-        const ox = w.x, oz = w.z; w.x = bx + w.off[0]; w.z = bz + w.off[1]; const h = w.stop > 0 && !ran ? w.alarm > 0 ? w.face : w.heading : ran ? Math.atan2(w.x - ox, w.z - oz) : Math.atan2(w.t[0] * w.dir, w.t[1] * w.dir), turn = Math.atan2(Math.sin(h - w.heading), Math.cos(h - w.heading)); w.heading += turn * Math.min(1, dt * 6); w.walk += ((ran || w.flee > 0 ? 1.8 : w.stop > 0 ? 0 : 1) - w.walk) * Math.min(1, dt * 6); w.phase = (w.phase + w.walk * w.pace * 4.6 * dt) % 6.28318530718;
+        const ox = w.x, oz = w.z; w.x = bx + w.off[0]; w.z = bz + w.off[1]; const h = w.stop > 0 && !ran ? w.alarm > 0 ? w.face : w.heading : ran ? Math.atan2(w.x - ox, w.z - oz) : Math.atan2(w.t[0] * w.dir, w.t[1] * w.dir), turn = Math.atan2(Math.sin(h - w.heading), Math.cos(h - w.heading)); w.heading += turn * Math.min(1, dt * 6); w.walk += ((ran || w.flee > 0 ? 1.8 : w.stop > 0 ? 0 : 1) - w.walk) * Math.min(1, dt * 6); { const s = STRIDE[whoOf(w.look) < 4 ? 'f' : 'm'], fast = ran || w.flee > 0; w.phase = (w.phase + Math.min(1, w.walk) * w.pace * (fast ? 2.7 / s[1] : 1 / s[0]) * 6.28318530718 * dt) % 6.28318530718; }
       } return near; } };
 }
 export { SIDEWALK };

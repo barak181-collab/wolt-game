@@ -1,7 +1,7 @@
 // A rival out for a drive. Pull up close, call it, and whoever gets far enough ahead wins. No route: the one in front picks the way.
 import { CARS } from './garage.js'; import { createCar, slipstream, stepCar } from './vehicle.js'; import { followLine, nearestOn, pursuitLine } from './driver.js'; import { sample } from './nav.js'; import { createRng } from './rng.js'; import { clamp } from './geometry.js';
 export const DUEL = { call: 24, win: 180, limit: 150, rest: 22 };
-export const DRIVERS = [{ name: 'נועה', color: '#d8dde2', model: 'gt86' }, { name: 'רוקו', color: '#c8451b', model: 'z370' }, { name: 'מאיה', color: '#0c5a46', model: 's2000' }, { name: 'דין', color: '#2a4f8f', model: 'm4' }, { name: 'שחף', color: '#c9a213', model: 'z370' }];
+export const DRIVERS = [{ name: 'נועה', color: '#d8dde2', model: 'gt86' }, { name: 'רוקו', color: '#c8451b', model: 'z370' }, { name: 'מאיה', color: '#0c5a46', model: 's2000' }, { name: 'דין', color: '#2a4f8f', model: 'm4' }, { name: 'שחף', color: '#c9a213', model: 'z370' }, { name: 'תומר', color: '#8d949b', model: 'gtr' }];
 export function createDuels(city, nav, world, career, seed = 11) {
   const r = createRng(seed), car = createCar(1e5, 1e5, 0, .3, CARS.gt86), events = [], d = { car, live: false, phase: 'roam', who: 0, name: '', color: '#fff', model: 'gt86', input: {}, brain: {}, rest: 4, time: 0, gap: 0, lead: 0, plan: 0, events };
   /** a way on from where the car is, never straight back */
