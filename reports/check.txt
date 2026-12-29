@@ -2,7 +2,7 @@ level01.json (1-1)
   PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 1.5 cm
   PASS  same shots, same result: 24/24 identical here, 24/24 identical with another phone's maths
   PASS  no single shot wins: 0 of 645
-        a shot takes 2.7 s until the next, 4.4 s at the slow end
+        a shot takes 2.6 s until the next, 4.3 s at the slow end
   PASS  without plants nobody wins: 0 of 1500 whole games
         difficulty: firing blindly until the seeds run out wins 42.1% of games
         2 shots, searching: 263 wins in 2400 tries, up to 1 of 1 machines freed
@@ -17,7 +17,7 @@ level02.json (1-2)
   PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 3.8 cm
   PASS  same shots, same result: 24/24 identical here, 24/24 identical with another phone's maths
   PASS  no single shot wins: 0 of 645
-        a shot takes 2.0 s until the next, 4.3 s at the slow end
+        a shot takes 2.0 s until the next, 4.1 s at the slow end
   PASS  without plants nobody wins: 0 of 1500 whole games
         difficulty: firing blindly until the seeds run out wins 25.1% of games
         2 shots, searching: 188 wins in 2400 tries, up to 1 of 1 machines freed
@@ -47,7 +47,7 @@ level04.json (1-4)
   PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 3.8 cm
   PASS  same shots, same result: 24/24 identical here, 24/24 identical with another phone's maths
   PASS  no single shot wins: 0 of 1290
-        a shot takes 2.4 s until the next, 4.2 s at the slow end
+        a shot takes 2.4 s until the next, 4.0 s at the slow end
   PASS  without plants nobody wins: 0 of 1500 whole games
         difficulty: firing blindly until the seeds run out wins 16.3% of games
         2 shots, searching: 0 wins in 2400 tries, up to 0 of 1 machines freed
@@ -100,17 +100,17 @@ level07.json (1-7)
   PASS  no single shot wins: 0 of 1290
         a shot takes 2.7 s until the next, 4.2 s at the slow end
   PASS  without plants nobody wins: 0 of 1500 whole games
-        difficulty: firing blindly until the seeds run out wins 8.7% of games
+        difficulty: firing blindly until the seeds run out wins 8.9% of games
         2 shots, searching: 3 wins in 2400 tries, up to 1 of 1 machines freed
-        3 shots, searching: 16 wins in 2400 tries, up to 1 of 1 machines freed
-        4 shots, searching: 35 wins in 2400 tries, up to 1 of 1 machines freed
-  PASS  every win leans on an earlier plant: 0 of 54 wins survive without them
+        3 shots, searching: 18 wins in 2400 tries, up to 1 of 1 machines freed
+        4 shots, searching: 44 wins in 2400 tries, up to 1 of 1 machines freed
+  PASS  every win leans on an earlier plant: 0 of 65 wins survive without them
         shortest win: 2 shots; kinds used in short wins: mushroom or mushroom+root
-  PASS  every seed in the bag has a job: of 526 wins, 0.0% did without mushroom, 0.4% did without root (at most 15%)
-        typical bloom: 100% (best 100%) in 2 shots, 100% (best 100%) in 3 shots, 89% (best 91%) in 4 shots
+  PASS  every seed in the bag has a job: of 533 wins, 0.0% did without mushroom, 0.6% did without root (at most 15%)
+        typical bloom: 100% (best 100%) in 2 shots, 100% (best 100%) in 3 shots, 89% (best 95%) in 4 shots
   PASS  a garden in full bloom (100%) is possible
-  PASS  can be won: mushroom 17.5° at 75%, then root 50° at 60%, then mushroom 32.5° at 60%, then mushroom 40° at 50% (89% in bloom)
-  PASS  not a fluke: that win survives 84.4% of small slips of the thumb (at least 40%)
+  PASS  can be won: root 57.5° at 60%, then mushroom 27.5° at 95%, then root -10° at 95% (100% in bloom)
+  PASS  not a fluke: that win survives 79.2% of small slips of the thumb (at least 40%)
 
 level08.json (1-8)
   PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 1.5 cm
@@ -157,7 +157,7 @@ level10.json (1-10)
   PASS  no single shot wins: 0 of 1935
         a shot takes 2.5 s until the next, 3.9 s at the slow end
   PASS  without plants nobody wins: 0 of 1500 whole games
-        difficulty: firing blindly until the seeds run out wins 3.6% of games
+        difficulty: firing blindly until the seeds run out wins 3.5% of games
         2 shots, searching: 0 wins in 2400 tries, up to 1 of 2 machines freed
         3 shots, searching: 0 wins in 2400 tries, up to 1 of 2 machines freed
         4 shots, searching: 0 wins in 2400 tries, up to 1 of 2 machines freed
@@ -166,13 +166,13 @@ level10.json (1-10)
         7 shots, searching: 26 wins in 2400 tries, up to 2 of 2 machines freed
   PASS  every win leans on an earlier plant: 0 of 56 wins survive without them
         shortest win: 5 shots; kinds used in short wins: mushroom+root+vine
-  PASS  every seed in the bag has a job: of 194 wins, 0.0% did without vine, 0.0% did without mushroom, 0.0% did without root (at most 15%)
+  PASS  every seed in the bag has a job: of 195 wins, 0.0% did without vine, 0.0% did without mushroom, 0.0% did without root (at most 15%)
         typical bloom: 100% (best 100%) in 5 shots, 95% (best 98%) in 6 shots, 90% (best 95%) in 7 shots
   PASS  a garden in full bloom (100%) is possible
   PASS  can be won: mushroom 45° at 95%, then vine 65° at 45%, then mushroom 72.5° at 35%, then vine 40° at 65%, then root 27.5° at 55%, then vine -5° at 80% (93% in bloom)
   PASS  not a fluke: that win survives 77.1% of small slips of the thumb (at least 40%)
 
-difficulty from level to level, blind wins: 42.1%  25.1%  22.8%  16.3%  13.4%  12.2%  8.7%  5.5%  4.0%  3.6%
+difficulty from level to level, blind wins: 42.1%  25.1%  22.8%  16.3%  13.4%  12.2%  8.9%  5.5%  4.0%  3.5%
   PASS  no level is much harder, or easier, than the one before it (x0.55 to x1.10)
 
-10 levels, ALL PASSED (289 s)
+10 levels, ALL PASSED (317 s)

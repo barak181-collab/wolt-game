@@ -1,0 +1,10 @@
+PASS  level01.json: 0 of all 39923 possible first shots win
+PASS  level02.json: 0 of all 39923 possible first shots win
+PASS  level03.json: 0 of all 39923 possible first shots win
+PASS  level04.json: 0 of all 79846 possible first shots win
+PASS  level05.json: 0 of all 79846 possible first shots win
+PASS  level06.json: 0 of all 39923 possible first shots win
+PASS  level07.json: 0 of all 79846 possible first shots win
+PASS  level08.json: 0 of all 79846 possible first shots win
+PASS  level09.json: 0 of all 79846 possible first shots win
+PASS  level10.json: 0 of all 119769 possible first shots win

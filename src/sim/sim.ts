@@ -11,6 +11,8 @@ export const MIN_POWER = 0.18;
 export const SEED_R = 0.34;
 const ROLL_DRAG = 1.3;
 const SETTLE_STEPS = 90;
+/** collision group: only machines touch the pond's surface and the edges of the garden */
+const MACHINE = 4;
 
 /** density, friction, and how hard a blow (impulse) each material shrugs off / breaks from. Seeds never break anything. */
 export const MATERIALS: Record<Material, { density: number; friction: number; restitution: number; minHit: number; hp: number }> = {
@@ -97,12 +99,17 @@ export class Sim {
       const s = size / 2;
       body.createFixture({
         shape: new Polygon([[-s * 0.8, -s], [s * 0.8, -s], [s, -s * 0.5], [s * 0.85, s * 0.6], [s * 0.4, s], [-s * 0.4, s], [-s * 0.85, s * 0.6], [-s, -s * 0.5]].map(([x, y]) => new Vec2(x, y))),
-        density: 0.9, friction: 0.7, restitution: 0.1,
+        density: 0.9, friction: 0.7, restitution: 0.1, filterCategoryBits: 1 | MACHINE,
       });
       const mach: Machine = { type: 'machine', id: this.nextId++, size, look: m.look ?? 0, body, alive: true };
       body.setUserData(mach);
       this.machines.push(mach);
     }
+
+    // Machines float, and never roll out of the garden: leaving by accident must not count as being reached by a seed.
+    const keep = (x: number, y: number, w: number, h: number) => this.ground.createFixture({ shape: new Box(w / 2, h / 2, new Vec2(x, y)), friction: 0.6, filterCategoryBits: 2, filterMaskBits: MACHINE });
+    for (const p of level.ponds ?? []) keep(p.x, -1.55, p.w + 0.2, 2);
+    for (const x of [-0.3, level.world.width + 0.3]) keep(x, 10, 1, 30);
 
     this.world.on('pre-solve', (c) => this.preSolve(c));
     this.world.on('post-solve', (c, i) => this.postSolve(c, i));
@@ -409,7 +416,7 @@ export class Sim {
   private cullFallen(): void {
     const out = (b: Body) => { const p = b.getPosition(); return p.y < -4 || p.x < -8 || p.x > this.level.world.width + 9; };
     for (const b of this.blocks) if (b.alive && out(b.body)) this.removeBlock(b);
-    for (const m of this.machines) if (m.alive && out(m.body)) this.free(m);
+    for (const m of this.machines) if (m.alive && out(m.body)) this.free(m); // cannot happen any more; better than a level that cannot end
   }
 
   private checkEnd(): void {
