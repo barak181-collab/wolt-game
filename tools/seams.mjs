@@ -1,8 +1,8 @@
 // Shut lines: the gaps between doors, bonnet and boot are real in the models but thinner than a pixel, so the cars looked cast in one piece.
 // This lays a dark strip a few millimetres wide along both lips of every gap: node tools/seams.mjs [--dry]   (safe to run again: old strips are taken out first)
-import fs from 'node:fs'; import { pack } from './mesh.mjs';
-const HALF = .0042, GAP = .016, LIFT = .0025, MARK = 9 /* the third info byte of a strip's vertices, unused by plain trim */, T = { f32: Float32Array, i8: Int8Array, u8: Uint8Array, u16: Uint16Array, u32: Uint32Array };
-export function unpack(file) { const a = fs.readFileSync(file), n = a.readUInt32LE(0), h = JSON.parse(a.subarray(4, 4 + n)), g = ([t, o, l]) => new T[t](a.buffer.slice(a.byteOffset + 4 + n + o, a.byteOffset + 4 + n + o + l * T[t].BYTES_PER_ELEMENT)), out = {}; for (const [k, m] of Object.entries(h)) out[k] = { pos: Array.from(g(m.a.position)), nor: Array.from(g(m.a.normal)), info: Array.from(g(m.a.info)), idx: Array.from(g(m.index)) }; return out; }
+import fs from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { unpack as small } from '../src/core/pack.js'; import { pack } from './mesh.mjs';
+const HALF = .0042, GAP = .016, LIFT = .0025, MARK = 9 /* the third info byte of a strip's vertices, unused by plain trim */;
+export function unpack(file) { const M = small(new Uint8Array(gunzipSync(fs.readFileSync(file)))), out = {}; for (const [k, m] of Object.entries(M)) out[k] = { pos: Array.from(m.a.position[0]), nor: Array.from(m.a.normal[0]), info: Array.from(m.a.info[0]), idx: Array.from(m.index[0]) }; return out; }
 const clean = m => { const old = i => m.info[i * 4] === 2 && m.info[i * 4 + 2] === 0 && m.info[i * 4 + 3] === MARK, map = new Map(), o = { pos: [], nor: [], info: [], idx: [] }; for (let t = 0; t < m.idx.length; t += 3) { if (old(m.idx[t]) && old(m.idx[t + 1]) && old(m.idx[t + 2])) continue; for (let k = 0; k < 3; k++) { const i = m.idx[t + k]; let q = map.get(i); if (q === undefined) { map.set(i, q = map.size); for (let c = 0; c < 3; c++) o.pos.push(m.pos[i * 3 + c]); for (let c = 0; c < 4; c++) { o.nor.push(m.nor[i * 4 + c]); o.info.push(m.info[i * 4 + c]); } } o.idx.push(q); } } return o; };
 /** the open edges of the painted panels that have another panel's edge right beside them */
 export function seams(m) {

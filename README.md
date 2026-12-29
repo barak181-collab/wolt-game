@@ -7,6 +7,7 @@ npm install
 npm run dev      # play at the printed address
 npm test         # physics, city rules, traffic, police, events
 npm run build    # static files in dist/
+npm run pages    # the same in docs/, which GitHub Pages serves: run it before every push
 node tools/shots.mjs shots            # screenshots of every scene
 node tools/play.mjs --part=live       # real key presses in a browser (also: events, tiers)
 node tools/black.mjs                  # no shown frame may be black while the resolution adapts

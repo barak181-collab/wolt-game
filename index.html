@@ -27,6 +27,6 @@
 <section id="pause" class="screen" hidden><h2>הפסקה</h2><ul id="goals" aria-label="יעדי הלילה"></ul><button id="resume" class="main">ממשיכים</button><button id="pmap">מפה ואירועים</button><button id="pgarage">מוסך</button><button id="rescue">חילוץ לכביש</button><button id="quit" hidden>פרישה מהאירוע</button><button id="coach"></button><button id="mute">השתקה</button><button id="song">מוזיקה משלי</button><input id="songfile" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav" hidden><p id="songname" aria-live="polite"></p><label id="songrow" hidden>עוצמת השיר <input id="songvol" type="range" min="0" max="1" step=".05"></label><button id="songoff" hidden>חזרה למוזיקת המשחק</button></section><section id="lost" class="screen" hidden><h2>כרטיס המסך נעצר</h2><p id="why">ההתקדמות נשמרה. המשחק ייטען מחדש באיכות נמוכה יותר.</p><button id="again" class="main">טעינה מחדש</button></section>
 <section id="result" class="screen" hidden><h2 id="rtitle"></h2><div id="rrows"></div><div class="row"><button id="again2" class="main">נסה שוב</button><button id="rok">חזרה לעיר</button></div></section>
 <section id="chart" hidden><canvas id="city"></canvas><div id="side"><header><h2>מפת העיר</h2><button id="cout" aria-label="סגירת המפה">✕</button></header><div id="list"></div><div class="row"><button id="cgo" class="main">נווט לשם</button><button id="cjump">התחל עכשיו</button></div></div></section>
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/main.js" onerror="location.replace('docs/')"></script>
 </body>
 </html>

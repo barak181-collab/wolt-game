@@ -1,4 +1,5 @@
 // Offline mesh helpers: glTF reading, merging, simplification, signed-distance meshing and the packed format the game loads.
+import { shrink } from './shrink.mjs';
 import fs from 'node:fs'; import path from 'node:path'; import { MeshoptSimplifier as S, MeshoptEncoder } from 'meshoptimizer';
 await S.ready; await MeshoptEncoder.ready;
 const mul = (a, b) => { const o = Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
@@ -27,9 +28,9 @@ export function meshSdf(f, [x0, y0, z0, x1, y1, z1], h) {
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const s = D[at(i, j, k)] < 0; if (s !== D[at(i + 1, j, k)] < 0) quad(id[at(i, j - 1, k - 1)], id[at(i, j, k - 1)], id[at(i, j, k)], id[at(i, j - 1, k)], !s); if (s !== D[at(i, j + 1, k)] < 0) quad(id[at(i - 1, j, k - 1)], id[at(i - 1, j, k)], id[at(i, j, k)], id[at(i, j, k - 1)], !s); if (s !== D[at(i, j, k + 1)] < 0) quad(id[at(i - 1, j - 1, k)], id[at(i, j - 1, k)], id[at(i, j, k)], id[at(i - 1, j, k)], !s); }
   return { pos, nor, idx };
 }
-/** { name: { attribute: [type, itemSize, values], index } } → one file: JSON header, then aligned arrays */
+/** { name: { attribute: [type, itemSize, values], index } } → one small file (shrink.mjs) */
 export function pack(file, meshes) {
   const T = { f32: Float32Array, i8: Int8Array, u8: Uint8Array, u16: Uint16Array, u32: Uint32Array }, head = {}, chunks = []; let at = 0; const put = (t, v) => { const a = T[t].from(v), b = Buffer.from(a.buffer), pad = (4 - b.length % 4) % 4, o = at; chunks.push(b, Buffer.alloc(pad)); at += b.length + pad; return [t, o, a.length]; };
   for (const [name, m] of Object.entries(meshes)) { const idx = Uint32Array.from(m.index), [remap, count] = MeshoptEncoder.reorderMesh(idx, true, true); /* rewrites idx in place */ head[name] = { a: {} }; for (const [k, [t, n, v]] of Object.entries(m.attributes)) { const out = new Float64Array(count * n); for (let i = 0; i < remap.length; i++) if (remap[i] < count) for (let c = 0; c < n; c++) out[remap[i] * n + c] = v[i * n + c]; head[name].a[k] = [...put(t, out), n]; } head[name].index = put(count < 65536 ? 'u16' : 'u32', idx); }
-  const h = Buffer.from(JSON.stringify(head)), len = Buffer.alloc(4), pad = Buffer.alloc((4 - h.length % 4) % 4, 32); len.writeUInt32LE(h.length + pad.length); fs.writeFileSync(file, Buffer.concat([len, h, pad, ...chunks])); console.log(file, (fs.statSync(file).size / 1e6).toFixed(2), 'MB', Object.entries(meshes).map(([k, m]) => `${k} ${m.index.length / 3}`).join(', '));
+  const h = Buffer.from(JSON.stringify(head)), len = Buffer.alloc(4), pad = Buffer.alloc((4 - h.length % 4) % 4, 32); len.writeUInt32LE(h.length + pad.length); fs.writeFileSync(file, shrink(Buffer.concat([len, h, pad, ...chunks]))); console.log(file, (fs.statSync(file).size / 1e6).toFixed(2), 'MB', Object.entries(meshes).map(([k, m]) => `${k} ${m.index.length / 3}`).join(', '));
 }
