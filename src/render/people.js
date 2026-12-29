@@ -1,12 +1,12 @@
 // The people on the pavements: ten modelled persons (tools/build_people.mjs), each drawn once for everybody who looks like them. Their bones are put together here, on the processor,
 // for the few dozen that are near, and handed to the vertex shader as a picture with one row for each person.
-import * as THREE from 'three'; import { G, LIGHTING, loadPack, material, pull } from './shared.js'; import { whoOf } from '../core/walkers.js';
+import * as THREE from 'three'; import { G, LIGHTING, loadPack, material, pull, bitmap, sheet } from './shared.js'; import { whoOf } from '../core/walkers.js';
 const BONES = 22, WIDE = BONES * 2 + 3, L_ARM = [7, 8, 9], R_ARM = [11, 12, 13], TAU = Math.PI * 2;
 const BROLLY = ['#0b0d10', '#8c1512', '#123a66', '#c98f12', '#0d0f14', '#1d5a48', '#b9c2c6', '#101216'].map(c => new THREE.Color(c));
 /** the pictures of all persons in one array: clothes on the left, head and hair on the right */
 export async function loadPeople(half = false) {
   const [geo, info] = await Promise.all([loadPack('assets/people.bin'), pull('assets/people.json').then(r => r.json())]), n = info.people.length, W = half ? 512 : 1024, H = W / 2, d = new Uint8Array(W * H * 4 * n);
-  await Promise.all(info.people.map(async (_, i) => { const b = await createImageBitmap(await (await pull(`assets/people/${i}.webp`)).blob(), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, W, H); b.close(); d.set(x.getImageData(0, 0, W, H).data, i * W * H * 4); }));
+  await Promise.all(info.people.map(async (_, i) => { const b = await bitmap(await (await pull(`assets/people/${i}.webp`)).blob()), c = sheet(W, H), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, W, H); b.close(); d.set(x.getImageData(0, 0, W, H).data, i * W * H * 4); }));
   const tex = new THREE.DataArrayTexture(d, W, H, n); tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = 4; tex.needsUpdate = true; tex.onUpdate = () => { tex.image.data = null; tex.onUpdate = null; }; return { geo, info, tex };
 }
 /* row of a person: for each bone a turn (quaternion) and a shift; then place + size, heading + layer + tint + dry, the umbrella's hand + lean */

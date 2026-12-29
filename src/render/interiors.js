@@ -1,6 +1,6 @@
 // What is inside the shops. Every trade has two painted pictures 8 m by 4 m: the wall at the back, and what stands between it and the window (counters, goods, people).
 // The facade shader hangs them in the room as real planes, so they slide against each other as you drive past.
-import * as THREE from 'three'; import { createRng } from '../core/rng.js'; import { KINDS } from '../core/shops.js';
+import * as THREE from 'three'; import { createRng } from '../core/rng.js'; import { KINDS } from '../core/shops.js'; import { sheet } from './shared.js';
 const W = 8, H = 4, FONT = 'Rubik, "Arial Black", Arial, sans-serif', TAU = 6.2832;
 /** light from the shop on the pavement */
 export const GLOW = { bar: [.36, .20, .08], club: [.26, .06, .34], karaoke: [.30, .10, .30], arcade: [.16, .16, .38], pharmacy: [.26, .36, .32], laundry: [.28, .34, .36], grocery: [.32, .34, .30], electronics: [.18, .28, .38], cinema: [.38, .20, .10], workshop: [.30, .32, .32], tattoo: [.32, .16, .16] };
@@ -61,7 +61,7 @@ const ART = {
 };
 /** a texture array, two layers to a trade in the order of KINDS */
 export function paintInteriors(w = 512) {
-  const h = w / 2, n = KINDS.length, data = new Uint8Array(w * h * 4 * n * 2), c = new OffscreenCanvas(w, h), x = c.getContext('2d', { willReadFrequently: true });
+  const h = w / 2, n = KINDS.length, data = new Uint8Array(w * h * 4 * n * 2), c = sheet(w, h), x = c.getContext('2d', { willReadFrequently: true });
   KINDS.forEach((k, i) => ART[k].forEach((paint, layer) => { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, w, h); x.setTransform(w / W, 0, 0, h / H, 0, 0); x.save(); paint(brush(x, createRng(100 + i * 2 + layer))); x.restore(); if (layer) { /* lit from the lamps above, so people and counters are round rather than cut out of paper */ x.globalCompositeOperation = 'source-atop'; const g = x.createLinearGradient(0, h * .5, 0, h); g.addColorStop(0, '#fff2d024'); g.addColorStop(.35, '#0000'); g.addColorStop(1, '#00000073'); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = g; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'source-over'; } const d = x.getImageData(0, 0, w, h).data; let o = (i * 2 + layer) * w * h * 4; /* upside down, and colour already multiplied by cover */ for (let j = h - 1; j >= 0; j--) for (let p = j * w * 4, e = p + w * 4; p < e; p += 4) { const a = d[p + 3] / 255; data[o++] = d[p] * a; data[o++] = d[p + 1] * a; data[o++] = d[p + 2] * a; data[o++] = d[p + 3]; } }));
   const t = new THREE.DataArrayTexture(data, w, h, n * 2); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }

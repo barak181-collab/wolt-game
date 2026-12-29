@@ -1,0 +1,6 @@
+// Builds the site into docs/, which GitHub Pages serves: node tools/pages.mjs
+// A phone may keep the page of the last visit, and that page asks for the program of its day: the programs of the last few builds stay beside the new one, or it would wait for ever.
+import fs from 'node:fs'; import path from 'node:path'; import { execSync } from 'node:child_process';
+const KEEP = 4, dir = 'docs/assets', isCode = f => /-[\w-]{8}\.(js|css)$/.test(f), list = 'docs/builds.json', old = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list)) : [], kept = new Map(fs.existsSync(dir) ? fs.readdirSync(dir).filter(isCode).map(f => [f, fs.readFileSync(path.join(dir, f))]) : []);
+execSync('npx vite build --base=./ --outDir docs --emptyOutDir', { stdio: 'inherit' }); const now = fs.readdirSync(dir).filter(isCode).sort(), same = old[0] && old[0].join() === now.join(), builds = [now, ...(same ? old.slice(1) : old)].slice(0, KEEP);
+for (const f of new Set(builds.flat())) if (!now.includes(f) && kept.has(f)) fs.writeFileSync(path.join(dir, f), kept.get(f)); fs.writeFileSync(list, JSON.stringify(builds)); fs.writeFileSync('docs/.nojekyll', ''); console.log('programs kept:', builds.map(b => b.find(f => f.startsWith('index') && f.endsWith('.js'))).join(', '));
