@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { GameScene } from './game/scene';
 import { Sound } from './game/audio';
 import { HINTS } from './game/hint';
-import { SPOTS, nodeSvg, paintMap } from './game/map';
+import { SPOTS, flower, nodeSvg, paintMap } from './game/map';
 import { save, store } from './save';
 import { KINDS } from './sim/types';
 import type { LevelDef, SeedKind } from './sim/types';
@@ -26,13 +26,10 @@ function measure(): void {
 }
 measure();
 
-const STAR = 'm12 1.8 3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.7l-6.3 3.5 1.3-7.1L1.8 9.2l7.1-.9Z';
-const star = (on: boolean, cls: string, i = 0) => `<svg viewBox="0 0 24 24" class="${cls}" style="animation-delay:${i * 0.22}s"><path d="${STAR}" fill="${on ? '#ffcf5c' : '#6b4a7d'}" stroke="#3a2440" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
 const ICONS: Record<SeedKind, string> = {
-  vine: '<path d="M20 35C20 26 9 27 10 18s13-9 13-2-9 5-7 0" fill="none" stroke="#7fd08a" stroke-width="3.4" stroke-linecap="round"/><path d="M20 30c1-6 6-9 13-8-1 6-6 9-13 8Z" fill="#a8e6a1"/>',
+  vine: '<path d="M2 27H11V38H2ZM29 27H38V38H29Z" fill="#c9986a"/><path d="M11 33H29V38H11Z" fill="#7cc4dc"/><path d="M3 25H37" stroke="#4fa862" stroke-width="5.5" stroke-linecap="round"/><path d="M4 23.5H36" stroke="#a8e6a1" stroke-width="2" stroke-linecap="round"/><path d="M12 22q-1-8 7-9 1 8-7 9ZM24 22q0-7 7-8 0 8-7 8Z" fill="#7fd08a"/><path d="M13 7h12m-4-4 4 4-4 4" fill="none" stroke="#fff6e6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
   mushroom: '<path d="M16 20h8l1.5 13q-5.5 3-11 0Z" fill="#fff1dc"/><path d="M4 21C5 9 13 5 20 5s15 4 16 16q-16 5-32 0Z" fill="#ff7f9c"/><g fill="#ffe3e8"><circle cx="13" cy="14" r="2.8"/><circle cx="22" cy="10" r="2.2"/><circle cx="28" cy="16" r="2.6"/></g>',
-  root: '<path d="M12 36Q15 24 13 14q1-5 7-5t7 5q-2 10 1 22Z" fill="#c9986a"/><path d="M17 35q2-12 0-20M23 35q-2-10 1-19" fill="none" stroke="#7d5239" stroke-width="1.8" stroke-linecap="round"/><path d="M20 1l6 6H14Z" fill="#fff6e6"/><path d="M4 33h7M29 33h7" stroke="#7fd08a" stroke-width="3" stroke-linecap="round"/>',
-  gourd: '<circle cx="20" cy="22" r="14" fill="#f2c84b"/><path d="M20 8Q3 22 20 36M20 8Q37 22 20 36M20 8V36" fill="none" stroke="#6aa34f" stroke-width="2.6"/><path d="M20 8q0-4 5-5" fill="none" stroke="#6aa34f" stroke-width="3.4" stroke-linecap="round"/>',
+  root: '<path d="M5 5h12v11H5Z" fill="#b56a48" stroke="#e6a27a" stroke-width="1.5" transform="rotate(-14 11 10)"/><path d="M24 4h12v11H24Z" fill="#b56a48" stroke="#e6a27a" stroke-width="1.5" transform="rotate(16 30 9)"/><path d="M20 36Q19 25 9 19M20 36Q21 25 31 18M20 36V15M20 33Q12 31 5 32M20 33Q28 31 35 32" fill="none" stroke="#c9986a" stroke-width="3.6" stroke-linecap="round"/>',
 };
 
 const best = (i: number) => save.best[LEVELS[i].id] ?? 0;
@@ -41,26 +38,22 @@ const isOpen = (i: number) => i === 0 || best(i) > 0 || best(i - 1) > 0;
 const scene = new GameScene();
 scene.level = LEVELS[0];
 scene.sound2 = sound;
-$('stars').innerHTML = [0, 1, 2].map(() => star(true, '')).join('');
-let starTimers: ReturnType<typeof setTimeout>[] = [];
+const gauge = (pct: number, big = false) => `<svg viewBox="0 0 62 62">${flower(pct, '#ff9db2', big ? 'got' : '')}</svg><b>${pct}%</b>`;
 scene.hud = {
   update(sim, sel) {
     for (const b of $('tray').children as HTMLCollectionOf<HTMLElement>) {
       const k = b.id as SeedKind; b.querySelector('b')!.textContent = String(sim.left[k]);
       b.classList.toggle('sel', sel === k && sim.left[k] > 0); b.classList.toggle('empty', sim.left[k] === 0);
     }
-    // stars still within reach if the very next shot wins
-    const s = scene.level.stars, n = sim.shotsUsed + (sim.phase === 'ready' ? 1 : 0), reach = sim.phase === 'won' ? sim.stars : sim.phase === 'failed' ? 0 : n <= s.three ? 3 : n <= s.two ? 2 : 1;
-    [...$('stars').children].forEach((e, i) => e.classList.toggle('off', i >= reach));
   },
-  end(stars) {
-    starTimers.forEach(clearTimeout); starTimers = [];
-    const e = $('end'); e.hidden = stars === null;
-    if (stars === null) return;
-    e.className = stars ? 'won' : 'lost';
-    $('next').hidden = !stars;
-    $('endstars').innerHTML = stars ? [0, 1, 2].map((i) => star(i < stars, i < stars ? 'got' : '', i)).join('') : '';
-    for (let i = 0; i < stars; i++) starTimers.push(setTimeout(() => sound.star(i), i * 220 + 60));
+  bloom(pct) { $('bloom').innerHTML = gauge(pct); $('bloom').dataset.pct = String(pct); },
+  end(pct) {
+    const e = $('end'); e.hidden = pct === null;
+    if (pct === null) return;
+    e.className = pct ? 'won' : 'lost'; e.classList.toggle('full', pct >= 100);
+    $('next').hidden = !pct;
+    $('endbloom').innerHTML = pct ? gauge(pct, true) : '';
+    if (pct >= 100) for (let i = 0; i < 6; i++) setTimeout(() => sound.petal(4 + i), 150 + i * 110);
   },
   fired() { $('hint').hidden = true; },
 };
@@ -120,7 +113,7 @@ const local = (e: PointerEvent) => (turned ? { x: e.clientY, y: window.innerWidt
 stage.addEventListener('pointerdown', (e) => {
   sound.unlock();
   if (onMap || finger !== null || (e.target as Element).closest('button')) return;
-  if (!$('end').hidden) { if ($('end').className === 'lost') again(); return; }
+  if (!$('end').hidden) { if ($('end').classList.contains('lost')) again(); return; }
   finger = e.pointerId; ({ x: x0, y: y0 } = local(e));
   try { stage.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
   scene.pullStart();

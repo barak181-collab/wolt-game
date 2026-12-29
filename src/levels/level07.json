@@ -1,25 +1,20 @@
 {
   "id": "1-7",
   "theme": "dusk",
-  "world": {"width": 24, "height": 11},
+  "world": {"width": 22, "height": 11},
   "launcher": {"x": 3.6, "y": 3.2},
-  "seeds": {"gourd": 4},
-  "first": "gourd",
-  "teaches": "gourd",
-  "stars": {"three": 2, "two": 3},
+  "seeds": {"root": 3, "mushroom": 4},
+  "first": "root",
+  "spread": 4.3,
   "terrain": [
-    {"x": 20.4, "y": 0.9, "w": 4.6, "h": 1.8}
+    {"x": 10.8, "y": 8.65, "w": 0.4, "h": 10.7, "look": "frame"},
+    {"x": 18.5, "y": 1.4, "w": 7, "h": 2.8, "look": "earth"}
   ],
   "blocks": [
-    {"mat": "stone", "x": 13.4, "y": 0.95, "w": 0.6, "h": 1.9},
-    {"mat": "stone", "x": 15.8, "y": 0.95, "w": 0.6, "h": 1.9},
-    {"mat": "stone", "x": 14.6, "y": 2.1, "w": 3.4, "h": 0.4},
-    {"mat": "wood", "x": 19.9, "y": 2.7, "w": 0.4, "h": 1.8},
-    {"mat": "wood", "x": 22.1, "y": 2.7, "w": 0.4, "h": 1.8},
-    {"mat": "stone", "x": 21.0, "y": 3.8, "w": 3.0, "h": 0.4}
+    {"mat": "scrap", "x": 10.5, "y": 1.575, "w": 0.56, "h": 3.15},
+    {"mat": "scrap", "x": 11.1, "y": 1.575, "w": 0.56, "h": 3.15}
   ],
   "machines": [
-    {"x": 14.6, "y": 0.5, "look": 0},
-    {"x": 21.0, "y": 2.3, "look": 1}
+    {"x": 16.5, "y": 3.3, "look": 0}
   ]
 }

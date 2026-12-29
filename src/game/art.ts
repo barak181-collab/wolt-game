@@ -20,53 +20,42 @@ function rr(c: Ctx, x: number, y: number, w: number, h: number, r: number) { c.b
 export function blockTexture(tx: Phaser.Textures.TextureManager, mat: Material, w: number, h: number, cracked: boolean): string {
   const key = `b-${mat}-${w.toFixed(2)}-${h.toFixed(2)}-${cracked ? 1 : 0}`;
   return bake(tx, key, w, h, TEX, (c) => {
-    const r = rng(Math.round(w * 971 + h * 7919) + mat.length), rad = mat === 'stone' ? 0.11 : mat === 'wood' ? 0.07 : 0.05;
-    const flat = w >= h, L = flat ? w : h, T = flat ? h : w;
-    c.save(); rr(c, 0, 0, w, h, rad); c.clip();
-    if (mat === 'wood') {
-      c.save();
+    const r = rng(Math.round(w * 971 + h * 7919) + mat.length), flat = w >= h, L = flat ? w : h, T = flat ? h : w;
+    c.save();
+    if (mat === 'bamboo') { // one or two canes, lashed together
       if (!flat) { c.translate(w, 0); c.rotate(Math.PI / 2); }
-      const g = c.createLinearGradient(0, 0, 0, T); g.addColorStop(0, flat ? '#f0bd78' : '#cf8f4a'); g.addColorStop(0.5, '#dfa058'); g.addColorStop(1, flat ? '#bd7a3a' : '#edb670');
-      c.fillStyle = g; c.fillRect(0, 0, L, T);
-      c.lineCap = 'round';
-      for (let i = 0; i < 9; i++) { // grain
-        const y = T * (0.08 + i * 0.105), x0 = r() * L * 0.4, x1 = L * (0.55 + r() * 0.45);
-        c.strokeStyle = i % 3 ? '#a9662f66' : '#ffdca066'; c.lineWidth = 0.014 + r() * 0.018; c.beginPath(); c.moveTo(x0, y);
-        for (let x = x0; x <= x1; x += 0.25) c.quadraticCurveTo(x + 0.12, y + (r() - 0.5) * 0.07, x + 0.25, y); c.stroke();
+      const n = T > 0.3 ? 2 : 1, d = T / n;
+      for (let k = 0; k < n; k++) {
+        const y = k * d, g = c.createLinearGradient(0, y, 0, y + d); g.addColorStop(0, '#dfe48a'); g.addColorStop(0.35, '#b9cf62'); g.addColorStop(1, '#6f9440'); c.fillStyle = g; rr(c, 0, y, L, d, d * 0.32); c.fill();
+        c.strokeStyle = '#45642c'; c.lineWidth = 0.045; rr(c, 0.02, y + 0.02, L - 0.04, d - 0.04, d * 0.3); c.stroke();
+        for (let x = 0.42 + k * 0.24; x < L - 0.15; x += 0.62) { c.fillStyle = '#56773a'; c.fillRect(x, y + 0.03, 0.05, d - 0.06); c.fillStyle = '#eef0a8'; c.fillRect(x + 0.05, y + 0.04, 0.035, d - 0.08); }
+        c.fillStyle = '#f7f7c8aa'; c.fillRect(0.12, y + d * 0.2, L - 0.24, 0.025);
       }
-      for (let i = 0; i < Math.max(1, Math.round(L / 1.5)); i++) { const x = 0.42 + r() * Math.max(0.05, L - 0.84), y = T * (0.36 + r() * 0.28); c.fillStyle = '#8f522a'; c.beginPath(); c.ellipse(x, y, 0.075, 0.042, 0, 0, 7); c.fill(); c.strokeStyle = '#a9662faa'; c.lineWidth = 0.018; for (const k of [1.6, 2.2]) { c.beginPath(); c.ellipse(x, y, 0.075 * k, 0.042 * k, 0, 0, 7); c.stroke(); } }
-      if (L > 1.1) for (const x of [0, L - 0.17]) { // iron bands
-        const b = c.createLinearGradient(0, 0, 0, T); b.addColorStop(0, '#8d7a86'); b.addColorStop(1, '#584858'); c.fillStyle = b; c.fillRect(x, 0, 0.17, T);
-        c.fillStyle = '#cbb9bf'; for (const y of [0.24, 0.76]) { c.beginPath(); c.arc(x + 0.085, T * y, 0.026, 0, 7); c.fill(); }
-      }
-      c.restore();
-    } else if (mat === 'glass') {
-      const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#e2fffdd0'); g.addColorStop(0.45, '#86dbe88a'); g.addColorStop(1, '#58b8d0a8');
-      c.fillStyle = g; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#ffffffb0';
-      for (let k = 0.2; k < L; k += 0.8) for (const [o, t] of [[0, 0.17], [0.25, 0.06]]) { c.beginPath(); if (flat) { c.moveTo(k + o, 0); c.lineTo(k + o + t, 0); c.lineTo(k + o + t - 0.18, h); c.lineTo(k + o - 0.18, h); } else { c.moveTo(0, k + o + 0.18); c.lineTo(w, k + o); c.lineTo(w, k + o + t); c.lineTo(0, k + o + t + 0.18); } c.fill(); }
-      c.strokeStyle = '#3b8ea6'; c.lineWidth = 0.09; rr(c, 0, 0, w, h, rad); c.stroke();
-      c.strokeStyle = '#f4ffff'; c.lineWidth = 0.035; rr(c, 0.05, 0.05, w - 0.1, h - 0.1, 0.03); c.stroke();
-    } else {
-      const g = c.createLinearGradient(0, 0, w * 0.4, h); g.addColorStop(0, '#a3abc4'); g.addColorStop(0.5, '#868eaa'); g.addColorStop(1, '#646c8a'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < w * h * 26 + 6; i++) { c.fillStyle = r() > 0.5 ? '#b4bcd238' : '#4d547238'; const x = r() * w, y = r() * h, s = 0.04 + r() * 0.13; c.beginPath(); for (let k = 0; k < 5; k++) { const q = (k / 5) * 6.283 + r(); c.lineTo(x + Math.cos(q) * s * 1.3, y + Math.sin(q) * s * 0.8); } c.fill(); }
-      // chisel lines, each with a lit lower lip
-      const cuts = Math.round(L / 0.75);
-      for (let i = 1; i < cuts; i++) { const p = (i / cuts) * L + (r() - 0.5) * 0.2; for (const [o, col] of [[0, '#4d5472aa'], [0.028, '#c3cadc88']] as const) { c.strokeStyle = col; c.lineWidth = 0.028; c.beginPath(); if (flat) { c.moveTo(p + o, 0); c.lineTo(p + o + 0.05, h * 0.45); c.lineTo(p + o - 0.03, h); } else { c.moveTo(0, p + o); c.lineTo(w * 0.45, p + o + 0.05); c.lineTo(w, p + o - 0.03); } c.stroke(); } }
-      for (const [col, k] of [['#4d8a59', 0.09], ['#7fbf72', 0]] as const) { c.fillStyle = col; const q = rng(Math.round(w * 50 + h * 9)); for (let x = -0.05; x < w; x += 0.13) if (q() > 0.38) { const s = 0.05 + q() * 0.07; c.beginPath(); c.ellipse(x, 0, 0.09, s + k, 0, 0, 7); c.fill(); } else q(); }
-    }
-    if (mat !== 'glass') { // light from the upper left, then a dark rim so the piece stands clear of the garden
-      c.lineWidth = 0.05; c.strokeStyle = mat === 'wood' ? '#ffe2adcc' : '#d3d9e8aa'; c.beginPath(); c.moveTo(0.07, h - 0.1); c.lineTo(0.07, 0.07); if (mat === 'wood') c.lineTo(w - 0.1, 0.07); c.stroke();
-      c.strokeStyle = mat === 'wood' ? '#6d3d24' : '#3f4563'; c.lineWidth = 0.07; rr(c, 0, 0, w, h, rad); c.stroke();
-    }
-    if (cracked) {
-      c.lineJoin = 'round';
-      for (let k = 0; k < Math.max(2, L * 1.2); k++) {
-        const pts: [number, number][] = [[r() * w, r() * h]]; for (let i = 0; i < 4; i++) { const [x, y] = pts[i]; pts.push([x + (r() - 0.5) * 0.4, y + (r() - 0.5) * 0.4]); }
-        for (const [o, col, lw] of [[0.025, mat === 'wood' ? '#ffe2ad99' : '#d3d9e899', 0.03], [0, mat === 'wood' ? '#4f2a18' : '#2c314a', 0.045]] as const) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x + o, y + o)); c.stroke(); }
-      }
+      if (L > 1.5) for (const x of [0.2, L - 0.34]) { c.fillStyle = '#a9743f'; rr(c, x, 0, 0.14, T, 0.03); c.fill(); c.strokeStyle = '#6d4526'; c.lineWidth = 0.02; for (const q of [0.045, 0.095]) { c.beginPath(); c.moveTo(x + q, 0); c.lineTo(x + q, T); c.stroke(); } }
+    } else if (mat === 'clay') { // a flower pot
+      const rim = Math.min(0.22, h * 0.28), g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#f0a06a'); g.addColorStop(0.45, '#d9744a'); g.addColorStop(1, '#a24a34');
+      c.fillStyle = g; c.strokeStyle = '#6e2f28'; c.lineWidth = 0.055; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(0.05, rim); c.lineTo(w - 0.05, rim); c.lineTo(w * 0.88, h - 0.03); c.lineTo(w * 0.12, h - 0.03); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#6e2f2844'; c.fillRect(0.07, rim, w - 0.14, 0.08);
+      c.fillStyle = g; rr(c, 0.03, 0.03, w - 0.06, rim, 0.05); c.fill(); c.stroke();
+      c.fillStyle = '#ffd9b577'; c.fillRect(w * 0.2, rim + 0.12, 0.05, h * 0.42); c.fillRect(0.1, 0.07, w * 0.4, 0.03);
+      c.strokeStyle = '#f6c08f'; c.lineWidth = 0.035; c.beginPath(); for (let x = w * 0.2; x <= w * 0.8; x += 0.02) c.lineTo(x, h * 0.62 + Math.sin(x * 26) * 0.035); c.stroke();
+    } else { // riveted scrap: rust, old paint, a cog
+      rr(c, 0, 0, w, h, 0.05); c.clip();
+      const g = c.createLinearGradient(0, 0, w * 0.5, h); g.addColorStop(0, '#b56a48'); g.addColorStop(0.55, '#8d4a3a'); g.addColorStop(1, '#5f3236'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < w * h * 14 + 5; i++) { c.fillStyle = r() > 0.55 ? '#d98a5444' : '#3d202a44'; c.beginPath(); c.ellipse(r() * w, r() * h, 0.04 + r() * 0.16, 0.03 + r() * 0.09, r() * 3, 0, 7); c.fill(); }
+      c.fillStyle = '#4f8f8a'; for (let i = 0; i < 2 + L; i++) { const x = r() * w, y = r() * h; c.beginPath(); for (let k = 0; k < 7; k++) c.lineTo(x + Math.cos(k * 0.9) * (0.08 + r() * 0.16), y + Math.sin(k * 0.9) * (0.06 + r() * 0.12)); c.fill(); }
+      const seams = Math.round(L / 0.8); for (let i = 1; i < seams; i++) { const p = (i / seams) * L; for (const [o, col] of [[0, '#3a1c24cc'], [0.03, '#e6a27a77']] as const) { c.fillStyle = col; if (flat) c.fillRect(p + o, 0, 0.03, h); else c.fillRect(0, p + o, w, 0.03); } }
+      if (T > 0.65) { c.save(); c.translate(w / 2, h / 2); c.fillStyle = '#3d2029'; for (let i = 0; i < 8; i++) { c.rotate(Math.PI / 4); c.fillRect(-0.045, -0.25, 0.09, 0.12); } c.beginPath(); c.arc(0, 0, 0.18, 0, 7); c.fill(); c.fillStyle = '#c98a62'; c.beginPath(); c.arc(0, 0, 0.07, 0, 7); c.fill(); c.restore(); }
+      c.strokeStyle = '#eab08a99'; c.lineWidth = 0.05; c.beginPath(); c.moveTo(0.06, h - 0.08); c.lineTo(0.06, 0.06); c.lineTo(w - 0.08, 0.06); c.stroke();
+      c.strokeStyle = '#3a1c24'; c.lineWidth = 0.08; rr(c, 0, 0, w, h, 0.05); c.stroke();
+      c.fillStyle = '#f0c49e'; for (const x of [0.11, w - 0.11]) for (const y of [0.11, h - 0.11]) { c.beginPath(); c.arc(x, y, 0.032, 0, 7); c.fill(); }
     }
     c.restore();
+    if (cracked) {
+      c.lineJoin = 'round'; c.strokeStyle = mat === 'bamboo' ? '#33491f' : '#3a161c'; c.lineWidth = 0.04;
+      for (let k = 0; k < Math.max(2, L * 1.2); k++) { let x = w * (0.2 + r() * 0.6), y = h * (0.2 + r() * 0.6); c.beginPath(); c.moveTo(x, y); for (let i = 0; i < 4; i++) { x = Math.min(w - 0.05, Math.max(0.05, x + (r() - 0.5) * 0.4)); y = Math.min(h - 0.05, Math.max(0.05, y + (r() - 0.5) * 0.4)); c.lineTo(x, y); } c.stroke(); }
+    }
   });
 }
 
@@ -123,16 +112,6 @@ export function bakeAll(tx: Phaser.Textures.TextureManager): void {
   bake(tx, 'seed-mushroom', 0.9, 0.9, TEX, seed('#ff7f9c', '#ffc0cd', (c) => { c.fillStyle = '#fff1dc'; for (const [x, y, r] of [[-0.18, 0.12, 0.06], [0.07, 0.21, 0.05], [0.13, -0.22, 0.05]]) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } }));
 
   bake(tx, 'seed-root', 0.9, 0.9, TEX, seed('#b98a5e', '#e6c08d', (c) => { c.strokeStyle = '#8a5d3d'; c.lineWidth = 0.045; c.lineCap = 'round'; for (const k of [-0.6, 0, 0.6]) { c.beginPath(); c.moveTo(Math.sin(k) * 0.3, -Math.cos(k) * 0.3); c.quadraticCurveTo(Math.sin(k) * 0.42, -Math.cos(k) * 0.36, Math.sin(k * 1.5) * 0.4, -Math.cos(k * 1.3) * 0.43); c.stroke(); } c.beginPath(); c.arc(0, 0, 0.24, 1.9, 2.9); c.stroke(); }));
-  bake(tx, 'seed-gourd', 0.9, 0.9, TEX, seed('#f2c84b', '#fff0a8', (c) => { c.strokeStyle = '#5f9e4d'; c.lineWidth = 0.05; for (const k of [-0.22, 0.24]) { c.beginPath(); c.moveTo(0, -0.33); c.quadraticCurveTo(k * 1.7, 0, k * 0.3, 0.33); c.stroke(); } c.fillStyle = '#5f9e4d'; rr(c, -0.045, -0.43, 0.09, 0.14, 0.03); c.fill(); }));
-  bake(tx, 'gourd', 2.2, 2.2, TEX, (c) => {
-    c.translate(1.1, 1.1);
-    const g = c.createRadialGradient(-0.35, -0.4, 0.1, 0, 0, 1); g.addColorStop(0, '#fff0a8'); g.addColorStop(0.45, '#f2c84b'); g.addColorStop(1, '#c98a2f'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 0.95, 0, 7); c.fill();
-    c.save(); c.clip(); c.lineCap = 'round';
-    for (const k of [-0.95, -0.5, 0, 0.5, 0.95]) { c.strokeStyle = '#6aa34f'; c.lineWidth = 0.13; c.beginPath(); c.moveTo(0, -0.95); c.quadraticCurveTo(k * 1.75, 0, 0, 0.95); c.stroke(); c.strokeStyle = '#8fc765'; c.lineWidth = 0.04; c.beginPath(); c.moveTo(-0.02, -0.95); c.quadraticCurveTo(k * 1.75 - 0.03, 0, -0.02, 0.95); c.stroke(); }
-    c.restore(); c.strokeStyle = '#4b7d3c'; c.lineWidth = 0.17; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -0.86); c.quadraticCurveTo(0.02, -1, 0.1, -1.0); c.stroke();
-    c.fillStyle = '#3a2440'; for (const x of [-0.24, 0.24]) { c.beginPath(); c.ellipse(x, 0.02, 0.075, 0.12, 0, 0, 7); c.fill(); } c.strokeStyle = '#3a2440'; c.lineWidth = 0.05; c.beginPath(); c.arc(0, 0.17, 0.12, 0.3, 2.84); c.stroke();
-    c.fillStyle = '#ff9d6b88'; for (const x of [-0.44, 0.44]) { c.beginPath(); c.ellipse(x, 0.2, 0.12, 0.07, 0, 0, 7); c.fill(); }
-  });
   bake(tx, 'root', 1.2, 2.7, TEX, (c) => {
     const g = c.createLinearGradient(0.1, 0, 1.1, 0); g.addColorStop(0, '#d9ae7c'); g.addColorStop(0.5, '#b98a5e'); g.addColorStop(1, '#7d5239'); c.fillStyle = g;
     c.beginPath(); c.moveTo(0.15, 2.7); c.bezierCurveTo(0.05, 2, 0.25, 1.4, 0.14, 0.3); c.quadraticCurveTo(0.2, 0.08, 0.6, 0.06); c.quadraticCurveTo(1, 0.08, 1.06, 0.3); c.bezierCurveTo(0.95, 1.2, 1.15, 1.9, 1.05, 2.7); c.fill();
@@ -171,9 +150,10 @@ export function bakeAll(tx: Phaser.Textures.TextureManager): void {
   bake(tx, 'cup', 1.3, 1.1, TEX, (c) => { c.fillStyle = '#2f7a50'; for (const [a, l] of [[-0.75, 0.62], [0.75, 0.62]]) { c.save(); c.translate(0.65, 0.95); c.rotate(a); c.beginPath(); c.moveTo(-0.13, 0); c.quadraticCurveTo(-0.24, -l * 0.6, 0, -l * 1.25); c.quadraticCurveTo(0.24, -l * 0.6, 0.13, 0); c.fill(); c.restore(); } c.fillStyle = '#4fa862'; c.beginPath(); c.moveTo(0.22, 0.55); c.quadraticCurveTo(0.65, 0.88, 1.08, 0.55); c.quadraticCurveTo(1.0, 1.06, 0.65, 1.07); c.quadraticCurveTo(0.3, 1.06, 0.22, 0.55); c.fill(); });
 
   // bits that fly
-  bake(tx, 'p-wood', 0.3, 0.1, TEX, (c) => { c.fillStyle = '#e8b26d'; c.beginPath(); c.moveTo(0, 0.02); c.lineTo(0.3, 0); c.lineTo(0.25, 0.09); c.lineTo(0.03, 0.1); c.fill(); });
-  bake(tx, 'p-glass', 0.24, 0.24, TEX, (c) => { c.fillStyle = '#d6fbfa'; c.beginPath(); c.moveTo(0.02, 0.22); c.lineTo(0.12, 0); c.lineTo(0.23, 0.18); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 0.03; c.stroke(); });
-  bake(tx, 'p-stone', 0.22, 0.2, TEX, (c) => { c.fillStyle = '#8b93af'; c.beginPath(); c.moveTo(0.03, 0.06); c.lineTo(0.13, 0); c.lineTo(0.21, 0.09); c.lineTo(0.15, 0.2); c.lineTo(0.02, 0.17); c.fill(); });
+  bake(tx, 'p-bamboo', 0.32, 0.1, TEX, (c) => { c.fillStyle = '#b9cf62'; rr(c, 0, 0, 0.32, 0.1, 0.03); c.fill(); c.fillStyle = '#56773a'; c.fillRect(0.15, 0, 0.03, 0.1); });
+  bake(tx, 'p-clay', 0.24, 0.24, TEX, (c) => { c.fillStyle = '#d9744a'; c.beginPath(); c.moveTo(0.02, 0.2); c.lineTo(0.1, 0.02); c.lineTo(0.23, 0.1); c.lineTo(0.17, 0.23); c.fill(); c.strokeStyle = '#f0a06a'; c.lineWidth = 0.03; c.stroke(); });
+  bake(tx, 'p-scrap', 0.24, 0.2, TEX, (c) => { c.fillStyle = '#8d4a3a'; c.beginPath(); c.moveTo(0.02, 0.05); c.lineTo(0.2, 0); c.lineTo(0.23, 0.13); c.lineTo(0.06, 0.2); c.fill(); c.fillStyle = '#e6a27a'; c.beginPath(); c.arc(0.12, 0.09, 0.03, 0, 7); c.fill(); });
+  bake(tx, 'p-drop', 0.16, 0.16, TEX, (c) => { c.fillStyle = '#c9f3f5'; c.beginPath(); c.arc(0.08, 0.08, 0.07, 0, 7); c.fill(); });
   bake(tx, 'p-dust', 0.5, 0.5, 48, (c) => { const g = c.createRadialGradient(0.25, 0.25, 0, 0.25, 0.25, 0.25); g.addColorStop(0, '#fff3e0'); g.addColorStop(1, '#fff3e000'); c.fillStyle = g; c.fillRect(0, 0, 0.5, 0.5); });
   bake(tx, 'p-petal', 0.24, 0.16, TEX, (c) => { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0.12, 0.08, 0.115, 0.07, 0, 0, 7); c.fill(); });
   bake(tx, 'p-gear', 0.36, 0.36, TEX, (c) => { c.translate(0.18, 0.18); c.fillStyle = '#b5532f'; for (let i = 0; i < 8; i++) { c.rotate(Math.PI / 4); c.fillRect(-0.035, -0.175, 0.07, 0.1); } c.beginPath(); c.arc(0, 0, 0.125, 0, 7); c.fill(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(0, 0, 0.05, 0, 7); c.fill(); });
@@ -187,11 +167,11 @@ export function bakeAll(tx: Phaser.Textures.TextureManager): void {
 
 }
 
-export interface Palette { sky: [number, string][]; sun: [number, number, string]; rib: string; far: string; near: string; soil: [string, string, string, string]; turf: string; blade: [string, string]; mote: number; hills: [string, string, string]; mist: string; cloud: string; ray: string; rayA: number; fore: string; bloom: [string, string, string] }
+export interface Palette { sky: [number, string][]; sun: [number, number, string]; rib: string; far: string; near: string; soil: [string, string, string, string]; turf: string; blade: [string, string]; mote: number; hills: [string, string, string]; mist: string; cloud: string; ray: string; rayA: number; fore: string; bloom: [string, string, string]; dry: [string, string, string]; water: [string, string] }
 export const THEMES: Record<Theme, Palette> = {
-  dawn: { sky: [[0, '#8d7fb0'], [0.45, '#c9a0b9'], [0.8, '#f5c3a8'], [1, '#fde0b4']], sun: [0.62, 13.6, '#fff3cf'], rib: '#a583ab66', far: '#b98fb0', near: '#a582ab', soil: ['#6a4358', '#3a2440', '#7d5468', '#54344c'], turf: '#4d9463', blade: ['#5fab6c', '#7cc47f'], mote: 0xfff3cf, hills: ['#c7a3be', '#b590b4', '#a27fa6'], mist: '#ffe1c4', cloud: '#ffe6d6', ray: '#ffe2b0', rayA: 0.13, fore: '#4a2f55', bloom: ['#ff9db2', '#fff1dc', '#ffcf5c'] },
-  noon: { sky: [[0, '#4f9fb8'], [0.5, '#93cfc9'], [0.85, '#d8ebc0'], [1, '#f4f1c4']], sun: [0.3, 9.5, '#fffbe0'], rib: '#4d93a255', far: '#a5d0bd', near: '#86bcae', soil: ['#6b4a45', '#3d2c3d', '#80604f', '#553b3d'], turf: '#4b9a57', blade: ['#5aae5f', '#86cf74'], mote: 0xffffff, hills: ['#8cc6c4', '#79b8ac', '#68a894'], mist: '#f3f6d2', cloud: '#ffffff', ray: '#fffbe0', rayA: 0.17, fore: '#1f5a50', bloom: ['#ffffff', '#ffcf5c', '#ff8f9f'] },
-  dusk: { sky: [[0, '#2c2852'], [0.4, '#5a3b78'], [0.75, '#b4597f'], [1, '#f0986f']], sun: [0.8, 16.8, '#ffd29a'], rib: '#8e64a455', far: '#7e4d85', near: '#5f3f78', soil: ['#4a3052', '#231a38', '#5e4064', '#38264a'], turf: '#3b7d66', blade: ['#3f8a6c', '#62b286'], mote: 0xffe07a, hills: ['#7a4685', '#623a78', '#4d3069'], mist: '#ef9a86', cloud: '#e58aa0', ray: '#ffb98a', rayA: 0.09, fore: '#1b1434', bloom: ['#b79bff', '#ffb3c7', '#8fe0ff'] },
+  dawn: { sky: [[0, '#8d7fb0'], [0.45, '#c9a0b9'], [0.8, '#f5c3a8'], [1, '#fde0b4']], sun: [0.62, 13.6, '#fff3cf'], rib: '#a583ab66', far: '#b98fb0', near: '#a582ab', soil: ['#6a4358', '#3a2440', '#7d5468', '#54344c'], turf: '#4d9463', blade: ['#5fab6c', '#7cc47f'], mote: 0xfff3cf, hills: ['#c7a3be', '#b590b4', '#a27fa6'], mist: '#ffe1c4', cloud: '#ffe6d6', ray: '#ffe2b0', rayA: 0.13, fore: '#4a2f55', bloom: ['#ff9db2', '#fff1dc', '#ffcf5c'], dry: ['#8a6f62', '#a3866c', '#bd9f7c'], water: ['#9fc3d6', '#4c6f94'] },
+  noon: { sky: [[0, '#4f9fb8'], [0.5, '#93cfc9'], [0.85, '#d8ebc0'], [1, '#f4f1c4']], sun: [0.3, 9.5, '#fffbe0'], rib: '#4d93a255', far: '#a5d0bd', near: '#86bcae', soil: ['#6b4a45', '#3d2c3d', '#80604f', '#553b3d'], turf: '#4b9a57', blade: ['#5aae5f', '#86cf74'], mote: 0xffffff, hills: ['#8cc6c4', '#79b8ac', '#68a894'], mist: '#f3f6d2', cloud: '#ffffff', ray: '#fffbe0', rayA: 0.17, fore: '#1f5a50', bloom: ['#ffffff', '#ffcf5c', '#ff8f9f'], dry: ['#96814f', '#ae985c', '#c9b473'], water: ['#8fe0dc', '#2f8c9c'] },
+  dusk: { sky: [[0, '#2c2852'], [0.4, '#5a3b78'], [0.75, '#b4597f'], [1, '#f0986f']], sun: [0.8, 16.8, '#ffd29a'], rib: '#8e64a455', far: '#7e4d85', near: '#5f3f78', soil: ['#4a3052', '#231a38', '#5e4064', '#38264a'], turf: '#3b7d66', blade: ['#3f8a6c', '#62b286'], mote: 0xffe07a, hills: ['#7a4685', '#623a78', '#4d3069'], mist: '#ef9a86', cloud: '#e58aa0', ray: '#ffb98a', rayA: 0.09, fore: '#1b1434', bloom: ['#b79bff', '#ffb3c7', '#8fe0ff'], dry: ['#6a4f62', '#806374', '#9a7c86'], water: ['#b084c4', '#46396f'] },
 };
 const hex6 = (c: string, a: string) => c + a;
 
@@ -245,29 +225,61 @@ export function bakeBackdrop(tx: Phaser.Textures.TextureManager, theme: Theme, w
     for (let i = 0; i < 7; i++) { c.save(); c.translate(W * (i + 0.2 + r() * 0.6) / 7, ground + 0.85 + r() * 0.3); c.rotate(r() * 3); c.globalAlpha = 0.55; c.fillStyle = '#b5633f'; for (let k = 0; k < 8; k++) { c.rotate(Math.PI / 4); c.fillRect(-0.05, -0.27, 0.1, 0.14); } c.beginPath(); c.arc(0, 0, 0.19, 0, 7); c.fill(); c.fillStyle = T.soil[1]; c.beginPath(); c.arc(0, 0, 0.08, 0, 7); c.fill(); c.restore(); }
     c.strokeStyle = hex6(T.soil[2], 'cc'); c.lineCap = 'round'; for (let i = 0; i < 40; i++) { let x = r() * W, y = ground + 0.25; c.lineWidth = 0.03 + r() * 0.03; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 3; k++) { x += (r() - 0.5) * 0.3; y += 0.12 + r() * 0.16; c.lineTo(x, y); } c.stroke(); }
     const fringe = (d: number, col: string) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, ground); c.lineTo(W, ground); for (let x = W; x >= 0; x -= 0.42) c.quadraticCurveTo(x - 0.12, ground + d + r() * 0.2, x - 0.42, ground + d * 0.5); c.fill(); };
-    fringe(0.5, hex6(T.soil[1], '88')); fringe(0.38, T.turf); fringe(0.2, T.blade[0]); c.fillStyle = T.blade[1]; c.fillRect(0, ground, W, 0.07);
+    fringe(0.5, hex6(T.soil[1], '88')); fringe(0.38, T.dry[0]); fringe(0.2, T.dry[1]); c.fillStyle = T.dry[2]; c.fillRect(0, ground, W, 0.07);
   });
   // one near fern, reused and swayed by the scene
   bake(tx, 'fern-' + theme, 3, 3.6, 64, (c) => { frond(c, 1.2, 3.55, 3.2, 0, T.near); });
   bake(tx, 'fore-' + theme, 2.4, 2.4, 48, (c) => { for (const [q, l] of [[-0.9, 1.5], [0.85, 1.4], [-0.42, 2.0], [0.4, 1.9], [0, 2.2]]) { c.save(); c.translate(1.2, 2.4); c.rotate(q); c.fillStyle = T.fore; c.beginPath(); c.moveTo(-0.08, 0); c.quadraticCurveTo(-0.42, -l * 0.55, 0, -l); c.quadraticCurveTo(0.42, -l * 0.55, 0.08, 0); c.fill(); c.strokeStyle = '#ffffff18'; c.lineWidth = 0.035; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -l * 0.9); c.stroke(); c.restore(); } });
-  bake(tx, 'grass-' + id, W, 0.9, Math.min(64, 4000 / W), (c) => {
-    const r = rng(9);
-    for (const [hi, col] of [[0.42, T.turf], [0.34, T.blade[0]], [0.24, T.blade[1]]] as const) for (let x = 0; x < W; x += 0.1) { const h = hi * (0.45 + r() * 0.55), l = (r() - 0.5) * 0.28, q = x + r() * 0.08; c.fillStyle = col; c.beginPath(); c.moveTo(q - 0.045, 0.9); c.quadraticCurveTo(q, 0.9 - h * 0.6, q + l, 0.9 - h); c.quadraticCurveTo(q + 0.05, 0.9 - h * 0.5, q + 0.05, 0.9); c.fill(); }
-    for (let i = 0; i < W * 0.9; i++) { const x = r() * W, y = 0.9 - 0.17 - r() * 0.15, s = 0.038 + r() * 0.02; c.strokeStyle = T.turf; c.lineWidth = 0.025; c.beginPath(); c.moveTo(x, 0.9); c.lineTo(x, y); c.stroke(); c.fillStyle = T.bloom[i % 3]; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(x + Math.cos(k * 1.257) * s, y + Math.sin(k * 1.257) * s, s * 0.72, 0, 7); c.fill(); } c.fillStyle = '#ffdf7a'; c.beginPath(); c.arc(x, y, s * 0.6, 0, 7); c.fill(); }
+  // the garden starts out parched
+  bake(tx, 'grass-' + id, W, 0.9, Math.min(64, 4000 / W), (c) => { const r = rng(9); for (const [hi, col] of [[0.3, T.dry[0]], [0.24, T.dry[1]], [0.16, T.dry[2]]] as const) for (let x = 0; x < W; x += 0.15) { const h = hi * (0.35 + r() * 0.65), l = (r() - 0.5) * 0.4, q = x + r() * 0.12; c.fillStyle = col; c.beginPath(); c.moveTo(q - 0.035, 0.9); c.quadraticCurveTo(q, 0.9 - h * 0.6, q + l, 0.9 - h); c.quadraticCurveTo(q + 0.04, 0.9 - h * 0.5, q + 0.04, 0.9); c.fill(); } });
+  // and comes back half a metre at a time. Ground level is 0.5 up from the bottom of the picture.
+  for (const k of [0, 1, 2]) bake(tx, `bed-${theme}-${k}`, 1, 1.7, TEX, (c) => {
+    const r = rng(31 + k * 7), g = 1.2;
+    for (const [d, col] of [[0.4, T.turf], [0.24, T.blade[0]]] as const) { c.fillStyle = col; c.beginPath(); c.moveTo(0.12, g); c.quadraticCurveTo(0.2, g + d, 0.38, g + d * 0.6); c.quadraticCurveTo(0.5, g + d * 1.25, 0.64, g + d * 0.6); c.quadraticCurveTo(0.8, g + d, 0.88, g); c.fill(); }
+    for (const [hi, col] of [[0.5, T.turf], [0.42, T.blade[0]], [0.3, T.blade[1]]] as const) for (let x = 0.12; x < 0.86; x += 0.06) { const h = hi * (0.5 + r() * 0.5), l = (r() - 0.5) * 0.24; c.fillStyle = col; c.beginPath(); c.moveTo(x - 0.045, g + 0.05); c.quadraticCurveTo(x, g - h * 0.6, x + l, g - h); c.quadraticCurveTo(x + 0.05, g - h * 0.5, x + 0.05, g + 0.05); c.fill(); }
+    for (let i = 0; i < 3; i++) {
+      const x = 0.24 + i * 0.25 + (r() - 0.5) * 0.12, y = g - 0.3 - r() * 0.42, s = 0.062 + r() * 0.035, col = T.bloom[(i + k) % 3];
+      c.strokeStyle = T.turf; c.lineWidth = 0.035; c.beginPath(); c.moveTo(x, g); c.lineTo(x, y); c.stroke();
+      for (const [e, q] of [['#2a123a55', 0.02], [col, 0]] as const) { c.fillStyle = e; for (let n = 0; n < 5; n++) { c.beginPath(); c.arc(x + Math.cos(n * 1.257 + i) * s, y + Math.sin(n * 1.257 + i) * s, s * 0.74 + q, 0, 7); c.fill(); } }
+      c.fillStyle = col === '#ffcf5c' ? '#d9683a' : '#ffcf5c'; c.beginPath(); c.arc(x, y, s * 0.6, 0, 7); c.fill();
+    }
   });
   return ['backdrop-' + id, 'grass-' + id];
 }
 
 /** Raised earth, drawn a little deeper than it is so it joins the ground. */
-export function terrainTexture(tx: Phaser.Textures.TextureManager, theme: Theme, w: number, h: number): string {
+export function terrainTexture(tx: Phaser.Textures.TextureManager, theme: Theme, w: number, h: number, top: boolean): string {
   const T = THEMES[theme];
-  return bake(tx, `earth-${theme}-${w}-${h}`, w, h, TEX / 1.4, (c) => {
+  return bake(tx, `earth-${theme}-${w}-${h}-${top ? 1 : 0}`, w, h, TEX / 1.4, (c) => {
     const r = rng(Math.round(w * 300 + h * 77));
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, T.soil[0]); g.addColorStop(1, T.soil[1]); c.fillStyle = g; rr(c, 0, 0, w, h + 0.3, 0.2); c.fill(); c.save(); c.clip();
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, T.soil[0]); g.addColorStop(1, T.soil[1]); c.fillStyle = g; rr(c, 0, 0, w, h, top ? 0.14 : 0.01); c.fill(); c.save(); c.clip();
     for (let y = 0.8; y < h; y += 0.65) { c.fillStyle = hex6(T.soil[3], '66'); c.beginPath(); c.moveTo(0, y); for (let x = 0; x <= w + 0.2; x += 0.3) c.lineTo(x, y + Math.sin(x * 1.1 + y * 5) * 0.09); c.lineTo(w, y + 0.3); for (let x = w; x >= -0.2; x -= 0.3) c.lineTo(x, y + 0.24 + Math.sin(x * 1.4 + y * 3) * 0.06); c.fill(); }
     for (let i = 0; i < w * h * 2.4; i++) { const x = r() * w, y = 0.5 + r() * h, s = 0.05 + r() * 0.13; c.fillStyle = T.soil[3]; c.beginPath(); c.ellipse(x, y + 0.03, s * 1.25, s * 0.75, 0, 0, 7); c.fill(); c.fillStyle = T.soil[2]; c.beginPath(); c.ellipse(x, y, s * 1.2, s * 0.68, 0, 0, 7); c.fill(); }
     const side = c.createLinearGradient(0, 0, w, 0); side.addColorStop(0, '#ffffff26'); side.addColorStop(0.08, '#ffffff00'); side.addColorStop(0.9, '#00000000'); side.addColorStop(1, '#00000044'); c.fillStyle = side; c.fillRect(0, 0, w, h);
-    for (const [d, col] of [[0.5, hex6(T.soil[1], '88')], [0.38, T.turf], [0.2, T.blade[0]]] as const) { c.fillStyle = col; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); for (let x = w; x > 0; x -= 0.4) c.quadraticCurveTo(x - 0.1, d + r() * 0.16, x - 0.4, d * 0.5); c.lineTo(0, 0); c.fill(); }
-    c.fillStyle = T.blade[1]; c.fillRect(0, 0, w, 0.07); c.restore();
+if (top) { for (const [d, col] of [[0.5, hex6(T.soil[1], '88')], [0.38, T.dry[0]], [0.2, T.dry[1]]] as const) { c.fillStyle = col; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); for (let x = w; x > 0; x -= 0.4) c.quadraticCurveTo(x - 0.1, d + r() * 0.16, x - 0.4, d * 0.5); c.lineTo(0, 0); c.fill(); } c.fillStyle = T.dry[2]; c.fillRect(0, 0, w, 0.07); }
+    c.restore();
+  });
+}
+
+/** A piece of the old glasshouse: iron ribs with panes between. Nothing breaks it. */
+export function frameTexture(tx: Phaser.Textures.TextureManager, w: number, h: number): string {
+  return bake(tx, `frame-${w}-${h}`, w, h, 64, (c) => {
+    const flat = w > h, L = flat ? w : h, T = flat ? h : w; if (!flat) { c.translate(w, 0); c.rotate(Math.PI / 2); }
+    const g = c.createLinearGradient(0, 0, L, T); g.addColorStop(0, '#d8fbf5'); g.addColorStop(1, '#8fd0d0'); c.fillStyle = g; c.fillRect(0, 0, L, T);
+    c.fillStyle = '#ffffffaa'; for (let x = 0.3; x < L; x += 1.5) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 0.3, 0); c.lineTo(x + 0.1, T); c.lineTo(x - 0.2, T); c.fill(); }
+    for (const [col, k] of [['#173a3c', 0], ['#3f7f78', 0.025]] as const) { c.fillStyle = col; const t = 0.11 - k * 2; c.fillRect(0, k, L, t); c.fillRect(0, T - 0.11 + k, L, t); for (let x = 0; x < L; x += 1.5) c.fillRect(x + k, 0, t, T); c.fillRect(L - 0.11 + k, 0, t, T); }
+    c.fillStyle = '#c9efe4'; for (let x = 0.055; x < L; x += 1.5) for (const y of [0.055, T - 0.055]) { c.beginPath(); c.arc(x, y, 0.022, 0, 7); c.fill(); }
+  });
+}
+/** Water with its banks, 1.8 m deep; the top edge of the picture is ground level. */
+export function pondTexture(tx: Phaser.Textures.TextureManager, theme: Theme, w: number): string {
+  const T = THEMES[theme], W = w + 0.5;
+  return bake(tx, `pond-${theme}-${w}`, W, 1.9, 64, (c) => {
+    const r = rng(Math.round(w * 100)), x0 = 0.25;
+    c.fillStyle = T.soil[1]; c.fillRect(x0, 0, w, 1.9);
+    const g = c.createLinearGradient(0, 0.34, 0, 1.8); g.addColorStop(0, T.water[0]); g.addColorStop(1, T.water[1]); c.fillStyle = g; c.fillRect(x0, 0.34, w, 1.6);
+    c.fillStyle = '#ffffffcc'; c.fillRect(x0, 0.34, w, 0.05); c.fillStyle = '#ffffff44'; for (let i = 0; i < w * 3; i++) rr(c, x0 + r() * (w - 0.6), 0.5 + r() * 0.9, 0.2 + r() * 0.5, 0.03, 0.015), c.fill();
+    for (let i = 0; i < w / 1.5; i++) { const x = x0 + 0.5 + (i + r() * 0.5) * 1.4; if (x > x0 + w - 0.5) break; c.fillStyle = T.turf; c.beginPath(); c.ellipse(x, 0.36, 0.3, 0.07, 0, 0, 7); c.fill(); c.fillStyle = T.blade[1]; c.beginPath(); c.ellipse(x - 0.04, 0.345, 0.2, 0.035, 0, 0, 7); c.fill(); }
+    for (const s of [0, 1]) for (let i = 0; i < 5; i++) { const x = s ? W - 0.22 : 0.22, y = 0.2 + i * 0.4; c.fillStyle = '#2a1b35'; c.beginPath(); c.ellipse(x, y + 0.03, 0.22, 0.2, 0, 0, 7); c.fill(); c.fillStyle = ['#8f8aa0', '#a39db0', '#7d778f'][(i + s) % 3]; c.beginPath(); c.ellipse(x, y, 0.19, 0.17, 0, 0, 7); c.fill(); c.fillStyle = '#ffffff33'; c.beginPath(); c.ellipse(x - 0.05, y - 0.06, 0.09, 0.05, 0, 0, 7); c.fill(); }
   });
 }

@@ -1,12 +1,16 @@
-export type Material = 'wood' | 'glass' | 'stone';
-export type SeedKind = 'vine' | 'mushroom' | 'root' | 'gourd';
-export const KINDS: readonly SeedKind[] = ['vine', 'mushroom', 'root', 'gourd'];
+/** Garden and scrapyard: springy bamboo, brittle clay, heavy scrap iron. */
+export type Material = 'bamboo' | 'clay' | 'scrap';
+/** vine: a bridge that carries seeds forward. mushroom: a trampoline. root: takes apart every built thing within reach. */
+export type SeedKind = 'vine' | 'mushroom' | 'root';
+export const KINDS: readonly SeedKind[] = ['vine', 'mushroom', 'root'];
 
 /** All positions are the centre of the item, in metres. y = 0 is the ground, up is positive. */
 export interface BlockDef { mat: Material; x: number; y: number; w: number; h: number; angle?: number }
 export interface MachineDef { x: number; y: number; size?: number; /** appearance only */ look?: 0 | 1 | 2 }
-/** Solid earth that never moves. */
-export interface TerrainDef { x: number; y: number; w: number; h: number; /** radians, for ramps */ angle?: number }
+/** Solid and never moves. earth: soil the garden can bloom on. frame: the old glasshouse, which nothing can break. */
+export interface TerrainDef { x: number; y: number; w: number; h: number; look?: 'earth' | 'frame' }
+/** A gap in the ground filled with water. Seeds that fall in are gone. */
+export interface PondDef { x: number; w: number }
 export type Theme = 'dawn' | 'noon' | 'dusk';
 export interface LevelDef {
   id: string;
@@ -19,11 +23,10 @@ export interface LevelDef {
   teaches?: SeedKind;
   /** Which kind is loaded first. */
   first: SeedKind;
-  /** Most shots used that still earns 3 and 2 stars. */
-  stars: { three: number; two: number };
+  /** Metres of bare soil each seed still in the bag turns green after a win. */
+  spread: number;
+  ponds?: PondDef[];
   terrain?: TerrainDef[];
-  /** Plants already standing on the ground when the level opens. */
-  grown?: { kind: 'mushroom'; x: number }[];
   blocks: BlockDef[];
   machines: MachineDef[];
 }
@@ -34,11 +37,13 @@ export type SimEvent =
   | { t: 'launch'; x: number; y: number; power: number }
   | { t: 'hit'; mat: Material | 'ground' | 'machine'; x: number; y: number; force: number; bySeed: boolean }
   | { t: 'break'; mat: Material; x: number; y: number; w: number; h: number; angle: number; vx: number; vy: number }
-  | { t: 'dead'; x: number; y: number; id: number }
+  | { t: 'freed'; x: number; y: number; id: number }
   | { t: 'bounce'; x: number; y: number; plant: number }
   | { t: 'root'; kind: SeedKind; x: number; y: number }
   | { t: 'grab'; x: number; y: number; plant: number }
+  | { t: 'splash'; x: number }
   | { t: 'lost'; x: number }
   | { t: 'ready' }
-  | { t: 'won'; stars: number }
+  | { t: 'sow'; x: number }
+  | { t: 'won'; bloom: number }
   | { t: 'failed' };

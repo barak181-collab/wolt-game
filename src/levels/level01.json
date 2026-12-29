@@ -1,19 +1,21 @@
 {
   "id": "1-1",
   "theme": "dawn",
-  "world": {"width": 21, "height": 11},
+  "world": {"width": 20, "height": 11},
   "launcher": {"x": 3.6, "y": 3.2},
-  "seeds": {"vine": 3},
+  "seeds": {"vine": 4},
   "first": "vine",
   "teaches": "vine",
-  "stars": {"three": 1, "two": 2},
-  "blocks": [
-    {"mat": "wood", "x": 13, "y": 0.9, "w": 0.4, "h": 1.8},
-    {"mat": "wood", "x": 15.6, "y": 0.9, "w": 0.4, "h": 1.8},
-    {"mat": "wood", "x": 14.3, "y": 2.0, "w": 3.6, "h": 0.4},
-    {"mat": "glass", "x": 13.0, "y": 2.8, "w": 0.25, "h": 1.2}
+  "spread": 7.7,
+  "ponds": [
+    {"x": 10.4, "w": 3.6}
   ],
+  "terrain": [
+    {"x": 14.9, "y": 2.2, "w": 10.2, "h": 1.0, "look": "earth"},
+    {"x": 18.75, "y": 0.85, "w": 2.5, "h": 1.7, "look": "earth"}
+  ],
+  "blocks": [],
   "machines": [
-    {"x": 14.3, "y": 2.7, "look": 0}
+    {"x": 14.6, "y": 0.5, "look": 0}
   ]
 }

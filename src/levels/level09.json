@@ -1,24 +1,22 @@
 {
   "id": "1-9",
   "theme": "dusk",
-  "world": {"width": 26, "height": 11},
+  "world": {"width": 25, "height": 11},
   "launcher": {"x": 3.6, "y": 3.2},
-  "seeds": {"gourd": 2, "mushroom": 3},
-  "first": "gourd",
-  "stars": {"three": 3, "two": 4},
-  "blocks": [
-    {"mat": "stone", "x": 11.6, "y": 0.95, "w": 0.6, "h": 1.9},
-    {"mat": "stone", "x": 14.0, "y": 0.95, "w": 0.6, "h": 1.9},
-    {"mat": "stone", "x": 12.8, "y": 2.1, "w": 3.4, "h": 0.4},
-    {"mat": "stone", "x": 22.8, "y": 0.9, "w": 1.9, "h": 1.8},
-    {"mat": "stone", "x": 22.8, "y": 2.6, "w": 1.6, "h": 1.6},
-    {"mat": "stone", "x": 22.8, "y": 3.9, "w": 1.4, "h": 1.0},
-    {"mat": "wood", "x": 23, "y": 4.6, "w": 4.0, "h": 0.4},
-    {"mat": "glass", "x": 21.3, "y": 5.4, "w": 0.25, "h": 1.2},
-    {"mat": "wood", "x": 24.7, "y": 6.1, "w": 0.4, "h": 2.6}
+  "seeds": {"vine": 4, "mushroom": 5},
+  "first": "mushroom",
+  "spread": 3.7,
+  "ponds": [
+    {"x": 19.2, "w": 3.6}
   ],
+  "terrain": [
+    {"x": 10.8, "y": 8.65, "w": 0.4, "h": 10.7, "look": "frame"},
+    {"x": 15.9, "y": 1.4, "w": 3.0, "h": 2.8, "look": "earth"},
+    {"x": 23.0, "y": 1.4, "w": 4, "h": 2.8, "look": "earth"},
+    {"x": 21.7, "y": 4.7, "w": 6.6, "h": 0.4, "look": "frame"}
+  ],
+  "blocks": [],
   "machines": [
-    {"x": 12.8, "y": 0.5, "look": 0},
-    {"x": 22.9, "y": 5.3, "look": 2}
+    {"x": 22.8, "y": 3.3, "look": 2}
   ]
 }

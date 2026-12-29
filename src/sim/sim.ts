@@ -1,6 +1,6 @@
 import './detmath'; // must stay first
-import { World, Box, Circle, Polygon, RopeJoint, Vec2 } from 'planck';
-import type { Body, Contact, ContactImpulse, Fixture, Joint } from 'planck';
+import { World, Box, Circle, Polygon, Vec2 } from 'planck';
+import type { Body, Contact, ContactImpulse, Fixture } from 'planck';
 import { KINDS } from './types';
 import type { LevelDef, Material, SeedKind, Shot, SimEvent } from './types';
 
@@ -9,40 +9,41 @@ export const GRAVITY = 14;
 export const MAX_SPEED = 16.5;
 export const MIN_POWER = 0.18;
 export const SEED_R = 0.34;
-export const VINE_REACH = 4.2;
-const VINE_MIN = 0.9; // a beam it already leans on cannot be pulled closer
+const ROLL_DRAG = 1.3;
 const SETTLE_STEPS = 90;
 
-/** density, friction, and how hard a blow (impulse) each material shrugs off / breaks from. */
+/** density, friction, and how hard a blow (impulse) each material shrugs off / breaks from. Seeds never break anything. */
 export const MATERIALS: Record<Material, { density: number; friction: number; restitution: number; minHit: number; hp: number }> = {
-  wood: { density: 0.7, friction: 0.62, restitution: 0.08, minHit: 3.2, hp: 10 },
-  glass: { density: 1.0, friction: 0.4, restitution: 0.05, minHit: 1.6, hp: 1.6 },
-  stone: { density: 2.3, friction: 0.7, restitution: 0.02, minHit: 9, hp: 30 },
+  bamboo: { density: 0.45, friction: 0.6, restitution: 0.16, minHit: 5, hp: 16 },
+  clay: { density: 1.1, friction: 0.6, restitution: 0.03, minHit: 1.8, hp: 2.4 },
+  scrap: { density: 2.4, friction: 0.7, restitution: 0.03, minHit: 14, hp: 90 },
 };
-const MACHINE = { minHit: 1.8, hp: 3.4 };
 
 export interface Block { type: 'block'; id: number; mat: Material; w: number; h: number; hp: number; maxHp: number; body: Body; alive: boolean }
-export interface Machine { type: 'machine'; id: number; size: number; look: number; hp: number; body: Body; alive: boolean }
+export interface Machine { type: 'machine'; id: number; size: number; look: number; body: Body; alive: boolean }
 export interface Seed { type: 'seed'; kind: SeedKind; body: Body; age: number; touched: number; still: number; bounceUntil: number }
 export interface Plant {
   type: 'plant'; id: number; kind: SeedKind; age: number;
   /** the thing it is rooted in, and where on it */
   host: Body; lx: number; ly: number; la: number;
   /** mushroom */ stage: number; cap: Fixture | null;
-  /** root, gourd: a body of their own */ body: Body | null; size: number;
-  /** vine */ target: Block | null; tx: number; ty: number; rope: Joint | null; reach: number;
+  /** vine: the bridge */ body: Body | null; length: number; done: boolean;
+  /** root: what it is pulling apart, nearest first */ prey: { block: Block; x: number; y: number }[];
 }
 interface Ground { type: 'ground' }
+/** Half a metre of soil that is either bare or in bloom. */
+export interface Bed { x: number; y: number; bloom: boolean }
 type Tag = Block | Machine | Seed | Plant | Ground;
 
 export type Phase = 'ready' | 'moving' | 'won' | 'failed';
 
-export const MUSHROOM = { stem: 0.55, capW: 1.15, capH: 0.62 };
-const BOUNCE = { gain: 1.05, min: 8, max: 18 };
-export const ROOT = { w: 0.9, h: 2.6, steps: 60 };
-export const GOURD = { r: 0.95, density: 2.1, steps: 42, rollFrom: 24, rollTo: 110, speed: 5 };
+export const MUSHROOM = { stem: 0.55, capW: 1.35, capH: 0.62 };
+const BOUNCE = { gain: 1.05, min: 10, max: 18 };
+/** The bridge grows level, away from the player, until something stands in its way. Seeds on it are carried along. */
+export const BRIDGE = { max: 7, step: 0.25, every: 2, carry: 4.5, top: 0.08 };
+export const ROOT = { reach: 2.1, from: 16, every: 7 };
+export const BLOOM = { bed: 0.5, plant: 0.6, machine: 3 };
 const GROW_STEPS = [6, 14, 22]; // physical growth in three pushes
-const VINE_REACH_STEPS = 24, VINE_PULL_STEPS = 100;
 
 /** A level with no screen attached. Same level + same shots = same result, always. */
 export class Sim {
@@ -55,8 +56,10 @@ export class Sim {
   phase: Phase = 'ready';
   shotsUsed = 0;
   steps = 0;
-  stars = 0;
+  readonly beds: Bed[] = [];
   events: SimEvent[] = [];
+  /** closest any seed has come to a machine; only the checks read it */
+  near = 99;
 
   private ground: Body;
   private nextId = 1;
@@ -65,15 +68,27 @@ export class Sim {
   private live = false; // damage only counts after the level has settled
   private blows = new Map<Block | Machine, { f: number; x: number; y: number; bySeed: boolean }>();
   private seedVel = { x: 0, y: 0 };
+  private hugged: Machine | null = null;
   private bounce: { x: number; y: number } | null = null;
 
   /** inert: seeds land but nothing grows. Used by the checks to measure how much the plants matter. */
   constructor(readonly level: LevelDef, private readonly inert = false) {
-    this.left = { vine: 0, mushroom: 0, root: 0, gourd: 0, ...level.seeds };
+    this.left = { vine: 0, mushroom: 0, root: 0, ...level.seeds };
     this.world = new World({ gravity: new Vec2(0, -GRAVITY), allowSleep: true });
     this.ground = this.world.createBody({ type: 'static', userData: { type: 'ground' } satisfies Ground });
-    this.ground.createFixture({ shape: new Box(60, 2, new Vec2(level.world.width / 2, -2)), friction: 0.8 });
-    for (const t of level.terrain ?? []) this.ground.createFixture({ shape: new Box(t.w / 2, t.h / 2, new Vec2(t.x, t.y), t.angle ?? 0), friction: 0.8 });
+    let from = -50;
+    for (const p of [...(level.ponds ?? []), { x: 1e9, w: 0 }]) { // the ground, with a gap for every pond
+      const to = Math.min(p.x - p.w / 2, level.world.width + 50);
+      this.ground.createFixture({ shape: new Box((to - from) / 2, 2, new Vec2((from + to) / 2, -2)), friction: 0.8 });
+      from = p.x + p.w / 2;
+    }
+    for (const t of level.terrain ?? []) this.ground.createFixture({ shape: new Box(t.w / 2, t.h / 2, new Vec2(t.x, t.y)), friction: 0.8 });
+    for (let x = BLOOM.bed / 2; x < level.world.width; x += BLOOM.bed) {
+      if ((level.ponds ?? []).some((p) => Math.abs(p.x - x) < p.w / 2)) continue;
+      let y = 0;
+      for (const t of level.terrain ?? []) if (t.look !== 'frame' && Math.abs(t.x - x) < t.w / 2) y = Math.max(y, t.y + t.h / 2);
+      this.beds.push({ x, y, bloom: false });
+    }
 
     for (const b of level.blocks) this.addBlock(b.mat, b.x, b.y, b.w, b.h, b.angle ?? 0);
     for (const m of level.machines) {
@@ -84,14 +99,9 @@ export class Sim {
         shape: new Polygon([[-s * 0.8, -s], [s * 0.8, -s], [s, -s * 0.5], [s * 0.85, s * 0.6], [s * 0.4, s], [-s * 0.4, s], [-s * 0.85, s * 0.6], [-s, -s * 0.5]].map(([x, y]) => new Vec2(x, y))),
         density: 0.9, friction: 0.7, restitution: 0.1,
       });
-      const mach: Machine = { type: 'machine', id: this.nextId++, size, look: m.look ?? 0, hp: MACHINE.hp, body, alive: true };
+      const mach: Machine = { type: 'machine', id: this.nextId++, size, look: m.look ?? 0, body, alive: true };
       body.setUserData(mach);
       this.machines.push(mach);
-    }
-
-    for (const g of level.grown ?? []) {
-      const p: Plant = { type: 'plant', id: this.nextId++, kind: g.kind, age: 60, host: this.ground, lx: g.x, ly: 0, la: 0, stage: 1, cap: null, body: null, size: 0, target: null, tx: 0, ty: 0, rope: null, reach: 0 };
-      this.buildCap(p); this.plants.push(p);
     }
 
     this.world.on('pre-solve', (c) => this.preSolve(c));
@@ -139,6 +149,7 @@ export class Sim {
     this.applyBlows();
     if (this.bounce && this.seed) this.seed.body.setLinearVelocity(new Vec2(this.bounce.x, this.bounce.y));
     this.bounce = null;
+    if (this.hugged) { const m = this.hugged; this.hugged = null; if (this.seed) { this.world.destroyBody(this.seed.body); this.seed = null; } this.free(m); }
     this.updateSeed();
     this.cullFallen();
     if (this.phase === 'moving') this.checkEnd();
@@ -150,6 +161,7 @@ export class Sim {
     const a = tagOf(c.getFixtureA()), b = tagOf(c.getFixtureB());
     const plant = capOf(c.getFixtureA()) ?? capOf(c.getFixtureB());
     const s = this.seed;
+    if (s && this.live) for (const [q, o] of [[a, b], [b, a]] as const) if (q.type === 'seed' && o.type === 'machine' && o.alive) this.hugged = o;
     if (!plant || !s || (a.type !== 'seed' && b.type !== 'seed')) return;
     if (s.age < s.bounceUntil) { c.setEnabled(false); return; }
     // Which way is "out" of the cap here, in world space?
@@ -182,9 +194,8 @@ export class Sim {
     const p = c.getWorldManifold(null)?.points[0] ?? fa.getBody().getPosition();
     const seedHit = a.type === 'seed' || b.type === 'seed';
     for (const [me, other] of [[a, b], [b, a]] as const) {
-      if (me.type === 'block' || me.type === 'machine') {
-        // A seed is light but quick: give it a little extra bite.
-        const force = f * (other.type === 'seed' ? 1.25 : 1);
+      if ((me.type === 'block' || me.type === 'machine') && other.type !== 'plant') {
+        const force = f;
         const old = this.blows.get(me);
         if (!old || old.f < force) this.blows.set(me, { f: force, x: p.x, y: p.y, bySeed: seedHit });
       }
@@ -195,29 +206,25 @@ export class Sim {
   }
 
   private applyBlows(): void {
-    let pierced = false;
     for (const [o, blow] of this.blows) {
-      const min = o.type === 'machine' ? MACHINE.minHit : MATERIALS[o.mat].minHit;
-      if (blow.f < min) continue;
+      const min = o.type === 'machine' ? 2 : MATERIALS[o.mat].minHit;
+      if (blow.f < (blow.bySeed ? 1.5 : min)) continue;
       this.events.push({ t: 'hit', mat: o.type === 'machine' ? 'machine' : o.mat, x: blow.x, y: blow.y, force: blow.f, bySeed: blow.bySeed });
+      if (o.type === 'machine' || blow.bySeed || blow.f < min) continue; // only falling and crushing breaks things, never the shot itself
       o.hp -= blow.f;
-      if (o.hp > 0) continue;
-      if (o.type === 'machine') this.killMachine(o);
-      else { this.breakBlock(o); if (blow.bySeed && o.mat === 'glass') pierced = true; }
+      if (o.hp <= 0) this.breakBlock(o, false);
     }
-    // Glass shatters without swallowing the shot.
-    if (pierced && this.seed) this.seed.body.setLinearVelocity(new Vec2(this.seedVel.x * 0.78, this.seedVel.y * 0.78));
   }
 
-  private breakBlock(b: Block): void {
+  private breakBlock(b: Block, gone: boolean): void {
     if (!b.alive) return;
     const p = b.body.getPosition(), v = b.body.getLinearVelocity(), angle = b.body.getAngle(), av = b.body.getAngularVelocity();
     const pos = { x: p.x, y: p.y }, vel = { x: v.x, y: v.y };
     this.events.push({ t: 'break', mat: b.mat, x: pos.x, y: pos.y, w: b.w, h: b.h, angle, vx: vel.x, vy: vel.y });
     this.removeBlock(b);
-    // Wood and stone snap into two real pieces; glass is gone.
+    // Bamboo and iron snap into two real pieces. Clay shatters, and a root leaves nothing standing.
     const long = Math.max(b.w, b.h);
-    if (b.mat === 'glass' || long < 1.1) return;
+    if (gone || b.mat === 'clay' || long < 1.1) return;
     const alongX = b.w >= b.h, off = long / 4, w = alongX ? b.w / 2 - 0.02 : b.w, h = alongX ? b.h : b.h / 2 - 0.02;
     for (const s of [-1, 1]) {
       const lx = alongX ? off * s : 0, ly = alongX ? 0 : off * s;
@@ -228,20 +235,31 @@ export class Sim {
     }
   }
 
-  private killMachine(m: Machine): void {
+  /** A living seed reached a machine: it falls silent and the soil around it comes back. */
+  private free(m: Machine): void {
     if (!m.alive) return;
     m.alive = false;
-    const p = m.body.getPosition();
-    this.events.push({ t: 'dead', x: p.x, y: p.y, id: m.id });
+    const p = m.body.getPosition(), x = p.x;
+    this.events.push({ t: 'freed', x, y: p.y, id: m.id });
     this.dropPlantsOn(m.body);
     this.world.destroyBody(m.body);
-    if (this.machines.every((k) => !k.alive) && this.phase !== 'won') {
-      this.phase = 'won';
-      const { three, two } = this.level.stars;
-      this.stars = this.shotsUsed <= three ? 3 : this.shotsUsed <= two ? 2 : 1;
-      this.events.push({ t: 'won', stars: this.stars });
+    this.wakeAll();
+    this.spread(x, BLOOM.machine);
+    if (this.machines.some((k) => k.alive) || this.phase === 'won') return;
+    // every seed that was not needed is sown where the most soil is still bare
+    for (let n = KINDS.reduce((s, k) => s + this.left[k], 0); n > 0; n--) {
+      const half = this.level.spread / 2;
+      let best = 0, at = 0;
+      for (const c of this.beds) { const bare = this.beds.filter((b) => !b.bloom && Math.abs(b.x - c.x) <= half).length; if (bare > best) { best = bare; at = c.x; } }
+      if (!best) break;
+      this.spread(at, half); this.events.push({ t: 'sow', x: at });
     }
+    this.phase = 'won';
+    this.events.push({ t: 'won', bloom: this.bloom });
   }
+  private spread(x: number, r: number): void { for (const b of this.beds) if (Math.abs(b.x - x) <= r) b.bloom = true; }
+  /** How much of the garden is in flower, 0 to 100. */
+  get bloom(): number { return Math.round((100 * this.beds.filter((b) => b.bloom).length) / this.beds.length); }
 
   // ---------------------------------------------------------------- seeds and plants
 
@@ -250,25 +268,29 @@ export class Sim {
     if (!s) return;
     s.age++;
     const p = s.body.getPosition();
-    if (p.x < -4 || p.x > this.level.world.width + 5 || p.y < -3) {
+    for (const m of this.machines) if (m.alive) { const q = m.body.getPosition(); this.near = Math.min(this.near, Math.sqrt((q.x - p.x) * (q.x - p.x) + (q.y - p.y) * (q.y - p.y))); }
+    if (p.y < -0.9) { this.events.push({ t: 'splash', x: p.x }); this.world.destroyBody(s.body); this.seed = null; return; }
+    if (p.x < -4 || p.x > this.level.world.width + 5 ) {
       this.events.push({ t: 'lost', x: p.x });
       this.world.destroyBody(s.body);
       this.seed = null;
       return;
     }
-    let support: Body | null = null, supportY = 1e9, touching = false;
+    let support: Body | null = null, supportY = 1e9, touching = false, carried = false;
     for (let e = s.body.getContactList(); e; e = e.next) {
       if (!e.contact.isTouching() || !e.other) continue;
       if (capOf(e.contact.getFixtureA()) || capOf(e.contact.getFixtureB())) continue;
       touching = true;
+      if ((e.other.getUserData() as Tag | null)?.type === 'plant') carried = true;
       const y = e.contact.getWorldManifold(null)?.points[0]?.y ?? p.y;
       if (y < supportY) { supportY = y; support = e.other; }
     }
     if (touching && s.touched < 0) {
       s.touched = s.age;
       s.body.setAngularDamping(5);
-      s.body.setLinearDamping(0.9);
     }
+    if (s.touched >= 0) s.body.setLinearDamping(carried ? 0 : ROLL_DRAG);
+    if (carried) { const v = s.body.getLinearVelocity(); if (v.x < BRIDGE.carry) s.body.setLinearVelocity(new Vec2(Math.min(BRIDGE.carry, v.x + 0.35), v.y)); }
     const speed = s.body.getLinearVelocity().length();
     s.still = support && speed < 0.45 ? s.still + 1 : 0;
     const tired = s.touched >= 0 && s.age - s.touched > 240;
@@ -284,111 +306,65 @@ export class Sim {
     const l = support.getLocalPoint(new Vec2(x, y));
     const plant: Plant = {
       type: 'plant', id: this.nextId++, kind: s.kind, age: 0, host: support, lx: l.x, ly: l.y, la: -support.getAngle(),
-      stage: 0, cap: null, body: null, size: 0, target: null, tx: 0, ty: 0, rope: null, reach: 0,
+      stage: 0, cap: null, body: null, length: 0, done: false, prey: [],
     };
-    if (s.kind === 'root') this.startRoot(plant, x);
-    if (s.kind === 'gourd') this.startGourd(plant, x, p.y);
-    if (s.kind === 'vine') this.pickBeam(plant, x, y + 0.2, support);
+    if (s.kind === 'vine') this.startBridge(plant, x, y);
+    if (s.kind === 'root') this.findPrey(plant, x, y);
+    this.spread(x, BLOOM.plant);
     this.plants.push(plant);
     this.calm = 0;
     this.events.push({ t: 'root', kind: s.kind, x, y });
   }
 
-  /** The nearest wooden beam with room to pull it. Always the nearest, so the player can plan on it. */
-  private pickBeam(plant: Plant, x: number, y: number, support: Body): void {
-    let best = VINE_REACH;
+  private startBridge(p: Plant, x: number, y: number): void {
+    p.body = this.world.createBody({ type: 'static', position: new Vec2(x, y) });
+    p.body.setUserData(p);
+  }
+  /** Everything built that is within reach, nearest first. Glasshouse, soil and machines are safe. */
+  private findPrey(p: Plant, x: number, y: number): void {
+    const near: { block: Block; x: number; y: number; d: number }[] = [];
     for (const b of this.blocks) {
-      if (!b.alive || b.mat !== 'wood' || b.body === support) continue;
-      const l = b.body.getLocalPoint(new Vec2(x, y));
-      const cx = clamp(l.x, -b.w / 2, b.w / 2), cy = clamp(l.y, -b.h / 2, b.h / 2);
-      const d = Math.sqrt((l.x - cx) * (l.x - cx) + (l.y - cy) * (l.y - cy));
-      if (d >= VINE_MIN && d < best) { best = d; plant.target = b; plant.tx = cx; plant.ty = cy; }
+      if (!b.alive) continue;
+      const l = b.body.getLocalPoint(new Vec2(x, y + 0.2)), q = b.body.getWorldPoint(new Vec2(clamp(l.x, -b.w / 2, b.w / 2), clamp(l.y, -b.h / 2, b.h / 2)));
+      const d = Math.sqrt((q.x - x) * (q.x - x) + (q.y - y - 0.2) * (q.y - y - 0.2));
+      if (d <= ROOT.reach) near.push({ block: b, x: q.x, y: q.y, d });
     }
+    near.sort((a, b) => a.d - b.d || a.block.id - b.block.id);
+    p.prey = near;
   }
 
   private growPlants(): void {
-    for (const p of this.plants) {
+    for (const p of [...this.plants]) {
       p.age++;
-      if (p.kind === 'root') { this.growRoot(p); continue; }
-      if (p.kind === 'gourd') { this.growGourd(p); continue; }
       if (p.kind === 'mushroom') {
         const i = GROW_STEPS.indexOf(p.age);
         if (i >= 0) { p.stage = (i + 1) / GROW_STEPS.length; this.buildCap(p); }
-        continue;
-      }
-      p.reach = clamp(p.age / VINE_REACH_STEPS, 0, 1);
-      const t = p.target;
-      if (!t?.alive) { p.target = null; continue; }
-      if (p.age < VINE_REACH_STEPS) continue;
-      const from = t.body.getWorldPoint(new Vec2(p.tx, p.ty)), to = p.host.getWorldPoint(new Vec2(p.lx, p.ly + 0.2));
-      const dx = to.x - from.x, dy = to.y - from.y, d = Math.sqrt(dx * dx + dy * dy);
-      if (p.age === VINE_REACH_STEPS) this.events.push({ t: 'grab', x: from.x, y: from.y, plant: p.id });
-      const pulling = p.age < VINE_REACH_STEPS + VINE_PULL_STEPS && d > 0.7;
-      if (pulling) {
-        const v = t.body.getLinearVelocity();
-        const closing = d > 0 ? (v.x * dx + v.y * dy) / d : 0;
-        const ramp = clamp((p.age - VINE_REACH_STEPS) / 20, 0, 1);
-        const f = closing < 5 ? 62 * ramp : 0;
-        t.body.applyForce(new Vec2((dx / d) * f, (dy / d) * f), from, true);
-        if (p.host.isDynamic()) p.host.applyForce(new Vec2((-dx / d) * f, (-dy / d) * f), to, true);
-      } else if (!p.rope && p.age >= VINE_REACH_STEPS + VINE_PULL_STEPS) {
-        // Done pulling: the vine stays as a real rope for the shots to come.
-        p.rope = this.world.createJoint(new RopeJoint({
-          bodyA: p.host, bodyB: t.body, localAnchorA: new Vec2(p.lx, p.ly + 0.2), localAnchorB: new Vec2(p.tx, p.ty),
-          maxLength: Math.max(d, 0.7) + 0.05, collideConnected: true,
-        }));
+        if (p.age > 40) p.done = true;
+      } else if (p.kind === 'root') {
+        const i = (p.age - ROOT.from) / ROOT.every, v = p.prey[i];
+        if (v?.block.alive) { this.events.push({ t: 'grab', x: v.x, y: v.y, plant: p.id }); this.breakBlock(v.block, true); this.wakeAll(); }
+        if (i > p.prey.length) p.done = true;
+      } else {
+        if (p.host.isDynamic()) { const q = p.host.getWorldPoint(new Vec2(p.lx, p.ly)), o = p.body!.getPosition(); if (Math.abs(q.x - o.x) + Math.abs(q.y - o.y) > 0.5) { this.uproot(p); continue; } }
+        this.growBridge(p);
       }
     }
   }
-
-  /** The root breaks out of the ground straight below the seed, whatever the seed landed on, and lifts all of it. */
-  private startRoot(plant: Plant, x: number): void {
-    let top = 0;
-    for (const t of this.level.terrain ?? []) if (!t.angle && Math.abs(t.x - x) < t.w / 2) top = Math.max(top, t.y + t.h / 2);
-    const body = this.world.createBody({ type: 'kinematic', position: new Vec2(x, top - ROOT.h / 2 - 0.02) });
-    const w = ROOT.w / 2, h = ROOT.h / 2;
-    body.createFixture({ shape: new Polygon([[-w, -h], [w, -h], [w, h - 0.18], [w * 0.6, h], [-w * 0.6, h], [-w, h - 0.18]].map(([a, b]) => new Vec2(a, b))), friction: 0.9, restitution: 0 });
-    body.setUserData(plant);
-    plant.body = body; plant.host = body; plant.lx = 0; plant.ly = -h; plant.la = 0; plant.ty = top;
-  }
-  private growRoot(p: Plant): void {
-    if (p.age > ROOT.steps + 1 || !p.body) return;
-    // Eases in and out; the last call stops it dead.
-    const u = p.age / ROOT.steps, v = p.age <= ROOT.steps ? (6 * u * (1 - u) * ROOT.h) / (ROOT.steps * DT) : 0;
-    p.stage = clamp(u, 0, 1);
-    p.body.setLinearVelocity(new Vec2(0, v));
-    if (p.age % 6 === 0) this.wakeAll();
+  private growBridge(p: Plant): void {
+    if (p.done || !p.body || p.age < 8 || p.age % BRIDGE.every) return;
+    const { x, y } = p.body.getPosition(), tip = x + p.length;
+    let blocked = p.length >= BRIDGE.max;
+    this.world.rayCast(new Vec2(tip - 0.05, y + 0.22), new Vec2(tip + BRIDGE.step + 0.02, y + 0.22), (f) => { if (f.getBody() === p.body || f.getBody() === this.seed?.body) return -1; blocked = true; return 0; });
+    if (blocked) { p.done = true; return; }
+    p.length += BRIDGE.step;
+    const old = p.body.getFixtureList(), L = p.length, t = BRIDGE.top, r = Math.min(0.35, L / 2);
+    p.body.createFixture({ shape: new Polygon([[-0.1, -0.12], [L, -0.12], [L, t], [r, t], [-0.1, 0]].map(([a, b]) => new Vec2(a, b))), friction: 0.6, restitution: 0 });
+    if (old) p.body.destroyFixture(old);
   }
 
-  /** The gourd swells into a heavy ball that rolls, drops and crushes like any other object. */
-  private startGourd(plant: Plant, x: number, y: number): void {
-    const body = this.world.createBody({ type: 'dynamic', position: new Vec2(x, y), angularDamping: 1.2, linearDamping: 0.05 });
-    body.setUserData(plant);
-    plant.body = body; plant.host = body; plant.lx = plant.ly = plant.la = 0;
-    this.sizeGourd(plant, SEED_R);
-  }
-  private growGourd(p: Plant): void {
-    if (!p.body) return;
-    // It sets off rolling away from the player, which is what makes it a wrecking ball and easy to predict.
-    if (p.age > GOURD.rollFrom && p.age < GOURD.rollTo) {
-      const v = p.body.getLinearVelocity();
-      if (v.x < GOURD.speed) p.body.applyForceToCenter(new Vec2(p.body.getMass() * 9, 0), true);
-    }
-    if (p.age > GOURD.steps || p.age % 3) return;
-    p.stage = p.age / GOURD.steps;
-    this.sizeGourd(p, SEED_R + (GOURD.r - SEED_R) * p.stage);
-    this.wakeAll();
-  }
-  private sizeGourd(p: Plant, r: number): void {
-    const old = p.body!.getFixtureList();
-    p.size = r;
-    p.body!.createFixture({ shape: new Circle(r), density: GOURD.density, friction: 0.7, restitution: 0.05 });
-    if (old) p.body!.destroyFixture(old);
-  }
   private wakeAll(): void {
     for (const b of this.blocks) if (b.alive) b.body.setAwake(true);
     for (const m of this.machines) if (m.alive) m.body.setAwake(true);
-    for (const p of this.plants) if (p.kind === 'gourd') p.body?.setAwake(true);
   }
 
   private buildCap(p: Plant): void {
@@ -401,9 +377,15 @@ export class Sim {
     this.wakeAll();
   }
 
-  /** Plants whose support is destroyed fall away with it. */
+  /** Plants whose support is destroyed go with it. */
   private dropPlantsOn(body: Body): void {
-    for (let i = this.plants.length - 1; i >= 0; i--) if (this.plants[i].host === body) this.plants.splice(i, 1);
+    for (const p of [...this.plants]) if (p.host === body) this.uproot(p);
+  }
+  private uproot(p: Plant): void {
+    const i = this.plants.indexOf(p);
+    if (i < 0) return;
+    this.plants.splice(i, 1);
+    if (p.body) { this.dropPlantsOn(p.body); this.world.destroyBody(p.body); this.wakeAll(); }
   }
 
   // ---------------------------------------------------------------- bookkeeping
@@ -421,23 +403,20 @@ export class Sim {
   private removeBlock(b: Block): void {
     b.alive = false;
     this.dropPlantsOn(b.body);
-    for (const p of this.plants) if (p.target === b) { p.target = null; p.rope = null; } // destroying a body destroys its joints
     this.world.destroyBody(b.body);
   }
 
   private cullFallen(): void {
     const out = (b: Body) => { const p = b.getPosition(); return p.y < -4 || p.x < -8 || p.x > this.level.world.width + 9; };
     for (const b of this.blocks) if (b.alive && out(b.body)) this.removeBlock(b);
-    for (const m of this.machines) if (m.alive && out(m.body)) this.killMachine(m);
-    for (const p of [...this.plants]) if (p.kind === 'gourd' && p.body && out(p.body)) { const b = p.body; this.dropPlantsOn(b); this.world.destroyBody(b); }
+    for (const m of this.machines) if (m.alive && out(m.body)) this.free(m);
   }
 
   private checkEnd(): void {
     if (this.seed) return;
-    const last = this.plants[this.plants.length - 1];
-    const growing = last && last.age < (last.kind === 'mushroom' ? 40 : last.kind === 'root' ? ROOT.steps + 4 : last.kind === 'gourd' ? GOURD.rollTo : last.target ? VINE_REACH_STEPS + VINE_PULL_STEPS + 2 : VINE_REACH_STEPS + 6);
+    const growing = this.plants.some((p) => !p.done);
     let moving = false;
-    for (const o of [...this.blocks, ...this.machines, ...this.plants.flatMap((p) => (p.kind === 'gourd' && p.body ? [{ alive: true, body: p.body }] : []))]) {
+    for (const o of [...this.blocks, ...this.machines]) {
       if (o.alive && o.body.isAwake() && (o.body.getLinearVelocity().length() > 0.12 || Math.abs(o.body.getAngularVelocity()) > 0.15)) { moving = true; break; }
     }
     this.calm = moving || growing ? 0 : this.calm + 1;
@@ -460,7 +439,7 @@ export class Sim {
       u.forEach(add);
     }
     for (const p of this.plants) {
-      f[0] = p.lx; f[1] = p.ly; f[2] = p.la; u.forEach(add);
+      f[0] = p.lx; f[1] = p.ly; f[2] = p.la + p.length; u.forEach(add);
       if (p.body) { const q = p.body.getPosition(); f[0] = q.x; f[1] = q.y; f[2] = p.body.getAngle(); u.forEach(add); }
     }
     add(this.steps); add(this.shotsUsed);

@@ -1,12 +1,15 @@
 /** The garden path: ten stops from dawn to dusk. Finished stops bloom, the rest are still rusty. */
 export const SPOTS: [number, number][] = [[0.09, 0.66], [0.18, 0.45], [0.275, 0.63], [0.37, 0.8], [0.46, 0.58], [0.545, 0.38], [0.635, 0.56], [0.72, 0.78], [0.81, 0.58], [0.905, 0.4]];
 
-const petals = (col: string) => Array.from({ length: 9 }, (_, i) => `<ellipse cx="31" cy="11" rx="8" ry="11" fill="${col}" transform="rotate(${i * 40} 31 31)"/>`).join('');
-const pip = (x: number, on: boolean) => `<path transform="translate(${x} 60) scale(.62)" d="m12 1.8 3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.7l-6.3 3.5 1.3-7.1L1.8 9.2l7.100-.9Z" fill="${on ? '#ffcf5c' : '#ffffff55'}" stroke="#3a2440" stroke-width="2" stroke-linejoin="round"/>`.replace('7.100', '7.1');
-export function nodeSvg(n: number, stars: number, open: boolean): string {
+/** A flower with ten petals: as many are open as the garden is in bloom. */
+export function flower(pct: number, col: string, cls = ''): string {
+  const n = Math.max(pct > 0 ? 1 : 0, Math.floor(pct / 10));
+  return Array.from({ length: 10 }, (_, i) => `<g transform="rotate(${i * 36} 31 31)"><ellipse class="${i < n ? cls : ''}" style="animation-delay:${i * 0.09}s" cx="31" cy="11.5" rx="7.6" ry="11" fill="${i < n ? col : '#7d6476'}" stroke="#3a2440" stroke-width="1.6" opacity="${i < n ? 1 : 0.45}"/></g>`).join('') + '<circle cx="31" cy="31" r="16.5" fill="#e09a34"/><circle cx="31" cy="30" r="15.5" fill="#ffcf5c"/>';
+}
+export function nodeSvg(n: number, pct: number, open: boolean): string {
   const num = (c = '#3a2440') => `<text x="31" y="38.5" style="fill:${c}">${n}</text>`;
-  const body = stars
-    ? `${petals(['#ff9db2', '#fff1dc', '#c9b3ff'][n % 3])}<circle cx="31" cy="31" r="16.5" fill="#e09a34"/><circle cx="31" cy="30" r="15.5" fill="#ffcf5c"/>${num()}${[0, 1, 2].map((i) => pip(8.5 + i * 15, i < stars)).join('')}`
+  const body = pct
+    ? `${flower(pct, ['#ff9db2', '#fff1dc', '#c9b3ff'][n % 3])}${num()}<rect x="7" y="57" width="48" height="19" rx="9.5" fill="${pct >= 100 ? '#ffcf5c' : '#fff6e6'}" stroke="#3a2440" stroke-width="1.6"/><text x="31" y="71.5" style="font-size:14px">${pct}%</text>`
     : open
       ? `<circle cx="31" cy="31" r="30" fill="#fff6e6"/><circle cx="31" cy="32" r="25" fill="#a8452a"/><circle cx="31" cy="30" r="24" fill="#ee8048"/><circle cx="31" cy="31" r="17.5" fill="#fff3c9"/>${num()}`
       : `<g fill="#4c3a4c" transform="translate(0 3)"><circle cx="31" cy="31" r="21"/></g><g fill="#7d6476" stroke="#4c3a4c" stroke-width="1.5">${Array.from({ length: 8 }, (_, i) => `<rect x="26" y="3" width="10" height="12" rx="2" transform="rotate(${i * 45} 31 31)"/>`).join('')}<circle cx="31" cy="31" r="21"/></g><circle cx="31" cy="31" r="20.6" fill="#7d6476"/><circle cx="31" cy="31" r="14" fill="#5f4a5c"/><path d="M14.5 24a18 18 0 0 1 13-11" fill="none" stroke="#b9a0b0" stroke-width="2.5" stroke-linecap="round"/>${num('#cdb9c6')}`;
@@ -44,7 +47,7 @@ export function paintMap(cv: HTMLCanvasElement, W: number, H: number, dpr: numbe
   c.lineCap = 'round'; c.save(); c.translate(0, 1.6 * u); path(9); c.strokeStyle = '#3a244066'; c.lineWidth = 6.2 * u; c.stroke(); c.restore(); path(9); c.strokeStyle = '#7d6354'; c.lineWidth = 6 * u; c.stroke(); path(9); c.strokeStyle = '#a5876f'; c.lineWidth = 5 * u; c.stroke();
   path(Math.min(9, done)); c.strokeStyle = '#d9ab6c'; c.lineWidth = 6 * u; c.stroke(); path(Math.min(9, done)); c.strokeStyle = '#f6dca6'; c.lineWidth = 4.7 * u; c.stroke();
   c.setLineDash([1, 3.2 * u]); path(Math.min(9, done)); c.strokeStyle = '#fff6e6'; c.lineWidth = 1.4 * u; c.stroke(); c.setLineDash([]);
-  const flower = (x: number, y: number, q: number, col: string) => { c.strokeStyle = '#2f7a50'; c.lineWidth = q * 0.25; c.beginPath(); c.moveTo(x, y + q * 2.4); c.lineTo(x, y); c.stroke(); c.fillStyle = col; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(x + Math.cos(i * 1.047) * q * 0.75, y + Math.sin(i * 1.047) * q * 0.75, q * 0.52, 0, 7); c.fill(); } c.fillStyle = '#ffcf5c'; c.beginPath(); c.arc(x, y, q * 0.48, 0, 7); c.fill(); };
+  const bud = (x: number, y: number, q: number, col: string) => { c.strokeStyle = '#2f7a50'; c.lineWidth = q * 0.25; c.beginPath(); c.moveTo(x, y + q * 2.4); c.lineTo(x, y); c.stroke(); c.fillStyle = col; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(x + Math.cos(i * 1.047) * q * 0.75, y + Math.sin(i * 1.047) * q * 0.75, q * 0.52, 0, 7); c.fill(); } c.fillStyle = '#ffcf5c'; c.beginPath(); c.arc(x, y, q * 0.48, 0, 7); c.fill(); };
   const gear = (x: number, y: number, q: number) => { c.save(); c.translate(x, y); c.rotate(r() * 3); c.fillStyle = '#9a5a44'; for (let i = 0; i < 8; i++) { c.rotate(Math.PI / 4); c.fillRect(-q * 0.2, -q, q * 0.4, q * 0.5); } c.beginPath(); c.arc(0, 0, q * 0.7, 0, 7); c.fill(); c.fillStyle = '#5a3a44'; c.beginPath(); c.arc(0, 0, q * 0.28, 0, 7); c.fill(); c.restore(); };
-  P.forEach(([x, y], i) => { for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.283 + r(), d = (13 + r() * 9) * u, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.62 + 3 * u; if (py < H * 0.42 || py > H * 0.97) continue; if (i < done) flower(px, py, (1.5 + r()) * u, ['#ff9db2', '#fff1dc', '#c9b3ff', '#ff8f6b'][k % 4]); else if (k % 3 === 0) gear(px, py, (1.8 + r() * 1.4) * u); } });
+  P.forEach(([x, y], i) => { for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.283 + r(), d = (13 + r() * 9) * u, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.62 + 3 * u; if (py < H * 0.42 || py > H * 0.97) continue; if (i < done) bud(px, py, (1.5 + r()) * u, ['#ff9db2', '#fff1dc', '#c9b3ff', '#ff8f6b'][k % 4]); else if (k % 3 === 0) gear(px, py, (1.8 + r() * 1.4) * u); } });
 }

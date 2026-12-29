@@ -21,7 +21,7 @@ async function open(w, h, saved) {
   await boot();
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
-  const st = () => page.evaluate(() => { const s = window.__game.scene.sim; return { id: s.level.id, phase: s.phase, shots: s.shotsUsed, stars: s.stars, hash: s.hash() }; });
+  const st = () => page.evaluate(() => { const s = window.__game.scene.sim; return { id: s.level.id, phase: s.phase, shots: s.shotsUsed, bloom: s.bloom, hash: s.hash() }; });
   const full = Math.min(150, Math.max(90, Math.max(w, h) * 0.16)), turned = h > w;
   const drag = async (angle, power, hold) => { // exactly as a thumb would: degrees, 0..1
     const a = angle * Math.PI / 180, dx = -Math.cos(a) * power * full, dy = Math.sin(a) * power * full, X = w / 2, Y = h / 2;
@@ -41,17 +41,19 @@ async function open(w, h, saved) {
       if (n === 1) { const h = (await st()).hash; same = h === plan.afterFirst || (await st()).phase === 'won'; if (pics) await shot(`level${id}-after-shot-1`); }
     }
     const r = await st();
-    say(r.phase === 'won' && r.id === id && r.stars === plan.stars && same, `level ${id}: won by touch in ${n} shot${n > 1 ? 's' : ''}, ${r.stars} stars, same outcome as the no-screen run`);
+    say(r.phase === 'won' && r.id === id && r.bloom === plan.bloom && same, `level ${id}: won by touch in ${n} shot${n > 1 ? 's' : ''}, garden ${r.bloom}% in bloom, same outcome as the no-screen run`);
     await page.waitForSelector('#end:not([hidden])', { timeout: 15000 });
+    const shown = await page.evaluate(() => [document.querySelector('#bloom b').textContent, document.querySelector('#endbloom b').textContent]);
+    if (shown.some((t) => t !== `${r.bloom}%`)) say(false, `level ${id}: the screen shows ${shown.join(' and ')} instead of ${r.bloom}%`);
   };
   return { page, errors, st, drag, rest, ctx, shot, play, boot, tap };
 }
 const clean = (g, what) => say(g.errors.length === 0, `no errors or warnings: ${what}${g.errors.length ? ': ' + g.errors.join(' | ') : ''}`);
-const bests = (n) => Object.fromEntries(IDS.slice(0, n).map((k, i) => [k, 1 + (i * 2) % 3]));
+const bests = (n) => Object.fromEntries(IDS.slice(0, n).map((k, i) => [k, [100, 86, 64, 93][i % 4]]));
 
 /** plays levels from..to using the game's own Next button */
 async function run(from, to) {
-  const g = await open(844, 390, from ? { v: 2, best: bests(from), played: true, muted: false } : null);
+  const g = await open(844, 390, from ? { v: 3, best: bests(from), played: true, muted: false } : null);
   if (from) { say(await g.page.locator('#map').isVisible(), `a returning player opens on the map (level ${from + 1} next)`); await g.shot(`map-${from}-done`); await g.tap(`#nodes [data-i="${from}"]`); await g.page.waitForTimeout(500); }
   else { say(!(await g.page.locator('#map').isVisible()) && (await g.st()).id === '1-1' && await g.page.locator('#hint').isVisible(), 'a new player lands in level 1 with the picture hint'); await g.page.waitForTimeout(1300); await g.shot('start'); }
   for (let i = from; i < to; i++) {
@@ -72,7 +74,7 @@ async function run(from, to) {
 const only = process.argv[2]; // "phones" skips the full play-through
 await Promise.all([...(only ? [] : [run(0, 4), run(4, 7), run(7, 10)]), (async () => {
   { // an upright phone, retry, repeatability, sound, the losing card
-    const g = await open(390, 760, { v: 2, best: bests(3), played: true, muted: false });
+    const g = await open(390, 760, { v: 3, best: bests(3), played: true, muted: false });
     await g.shot('upright-map');
     await g.tap('#nodes [data-i="6"]'); say(await g.page.locator('#map').isVisible(), 'a locked level stays locked');
     await g.tap('#nodes [data-i="3"]'); await g.page.waitForTimeout(400);
@@ -87,7 +89,7 @@ await Promise.all([...(only ? [] : [run(0, 4), run(4, 7), run(7, 10)]), (async (
       // the window holds the last 0.7 s, so a short knock cannot slip between two looks
       const peak = () => { a.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); };
       await wait(1500); res.music = peak(); s.music(null); await wait(4000); res.silence = peak();
-      for (const [n, f] of Object.entries({ wood: () => s.hit('wood', 9), glass: () => s.break('glass'), stone: () => s.break('stone'), machine: () => s.dead(), bounce: () => s.bounce(), vine: () => s.grow('vine'), mushroom: () => s.grow('mushroom'), root: () => s.grow('root'), gourd: () => s.grow('gourd') })) { s.last = {}; f(); await wait(450); res[n] = peak(); await wait(1900); }
+      for (const [n, f] of Object.entries({ bamboo: () => s.hit('bamboo', 9), 'bamboo snaps': () => s.break('bamboo'), clay: () => s.break('clay'), scrap: () => s.hit('scrap', 9), 'scrap falls apart': () => s.break('scrap'), 'machine freed': () => s.freed(), splash: () => s.splash(), petal: () => s.petal(3), bounce: () => s.bounce(), vine: () => s.grow('vine'), mushroom: () => s.grow('mushroom'), root: () => s.grow('root') })) { s.last = {}; f(); await wait(450); res[n] = peak(); await wait(1900); }
       return res;
     });
     const { silence, ...loud } = snd;
@@ -95,18 +97,19 @@ await Promise.all([...(only ? [] : [run(0, 4), run(4, 7), run(7, 10)]), (async (
     clean(g, 'upright 390x760 phone'); await g.ctx.close();
   }
   { // smallest phone with the fullest tray
-    const g = await open(640, 320, { v: 2, best: bests(9), played: true, muted: true });
+    const g = await open(640, 320, { v: 3, best: bests(9), played: true, muted: true });
     await g.tap('#nodes [data-i="9"]'); await g.page.waitForTimeout(500);
     const gap = await g.page.evaluate(() => document.getElementById('right').getBoundingClientRect().left - document.getElementById('tray').getBoundingClientRect().right);
     say(gap > 0, `buttons do not overlap on a small 640x320 phone (${gap.toFixed(0)} px apart)`); await g.shot('small-phone');
-    for (let i = 1; i <= 6; i++) { await g.drag(84, 0.25); await g.rest(i); }
+    for (let i = 1; i <= 11; i++) { await g.drag(84, 0.25); await g.rest(i); }
     await g.page.waitForSelector('#end.lost:not([hidden])', { timeout: 9000 }); say(!(await g.page.locator('#next').isVisible()), 'running out of seeds offers retry, not next'); await g.shot('lost');
     clean(g, 'small phone'); await g.ctx.close();
   }
-  { // someone who played the stage 1 prototype
-    const g = await open(844, 390, { best: { '1-1': 3 }, played: true, muted: false });
-    const s = await g.page.evaluate(() => [...document.querySelectorAll('#nodes button')].map((e) => e.getAttribute('aria-disabled') === 'false'));
-    say(s[0] && s[3] && s[4] && !s[1], 'a stage 1 save is carried over to where that level now lives'); clean(g, 'old save'); await g.ctx.close();
+  { // someone who played the older version, with its other levels and its stars
+    const g = await open(844, 390, { v: 2, best: { '1-1': 3, '1-2': 2 }, played: true, muted: true });
+    const first = (await g.st()).id === '1-1' && !(await g.page.locator('#map').isVisible()) && await g.page.locator('#hint').isVisible(); // the rules are new, so they see the first hint again
+    await g.play('1-1', false); const kept = await g.page.evaluate(() => JSON.parse(localStorage.getItem('verdigrow.v1')));
+    if (!first || !kept.old) console.log(first, JSON.stringify(kept)); say(first && kept.old?.['1-1'] === 3 && kept.old?.['1-2'] === 2 && kept.best['1-1'] > 3 && kept.muted, 'an old save starts the new levels from the beginning, and its old ratings are kept aside, not deleted'); clean(g, 'old save'); await g.ctx.close();
   }
 })()]);
 await b.close(); srv.close();

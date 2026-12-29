@@ -1,32 +1,33 @@
-PASS  a new player lands in level 1 with the picture hint
 PASS  a returning player opens on the map (level 5 next)
 PASS  a returning player opens on the map (level 8 next)
+PASS  a new player lands in level 1 with the picture hint
 PASS  a locked level stays locked
-PASS  level 1-1: won by touch in 1 shot, 3 stars, same outcome as the no-screen run
-PASS  level 1-5: won by touch in 2 shots, 3 stars, same outcome as the no-screen run
-PASS  level 1-8: won by touch in 2 shots, 3 stars, same outcome as the no-screen run
-PASS  level 1-2: won by touch in 1 shot, 3 stars, same outcome as the no-screen run
-PASS  same drag twice gives the same result: 1159abee / 1159abee
-PASS  retry to playable: 273 ms (limit 500)
-PASS  level 1-3: won by touch in 1 shot, 3 stars, same outcome as the no-screen run
-PASS  music and every sound produce a signal without clipping: music 0.10, wood 0.34, glass 0.47, stone 0.63, machine 0.26, bounce 0.50, vine 0.25, mushroom 0.27, root 0.38, gourd 0.39
+PASS  level 1-1: won by touch in 2 shots, garden 100% in bloom, same outcome as the no-screen run
+PASS  same drag twice gives the same result: ec47b497 / ec47b497
+PASS  retry to playable: 148 ms (limit 500)
+PASS  level 1-5: won by touch in 3 shots, garden 100% in bloom, same outcome as the no-screen run
+PASS  level 1-2: won by touch in 2 shots, garden 100% in bloom, same outcome as the no-screen run
+PASS  level 1-8: won by touch in 4 shots, garden 100% in bloom, same outcome as the no-screen run
+PASS  music and every sound produce a signal without clipping: music 0.11, bamboo 0.37, bamboo snaps 0.36, clay 0.35, scrap 0.44, scrap falls apart 0.61, machine freed 0.32, splash 0.46, petal 0.19, bounce 0.50, vine 0.25, mushroom 0.27, root 0.39
 PASS  no errors or warnings: upright 390x760 phone
-PASS  level 1-6: won by touch in 2 shots, 3 stars, same outcome as the no-screen run
-PASS  buttons do not overlap on a small 640x320 phone (162 px apart)
-PASS  level 1-9: won by touch in 2 shots, 3 stars, same outcome as the no-screen run
-PASS  level 1-4: won by touch in 2 shots, 3 stars, same outcome as the no-screen run
-PASS  no errors or warnings: levels 1-4
-PASS  progress survives closing the game: 4 levels done
-PASS  level 1-7: won by touch in 2 shots, 3 stars, same outcome as the no-screen run
+PASS  level 1-6: won by touch in 2 shots, garden 100% in bloom, same outcome as the no-screen run
+PASS  buttons do not overlap on a small 640x320 phone (211 px apart)
+PASS  level 1-3: won by touch in 2 shots, garden 100% in bloom, same outcome as the no-screen run
+PASS  level 1-9: won by touch in 4 shots, garden 98% in bloom, same outcome as the no-screen run
+PASS  level 1-7: won by touch in 4 shots, garden 89% in bloom, same outcome as the no-screen run
 PASS  no errors or warnings: levels 5-7
 PASS  progress survives closing the game: 7 levels done
-PASS  level 1-10: won by touch in 3 shots, 3 stars, same outcome as the no-screen run
+PASS  level 1-4: won by touch in 4 shots, garden 95% in bloom, same outcome as the no-screen run
+PASS  no errors or warnings: levels 1-4
+PASS  progress survives closing the game: 4 levels done
+PASS  level 1-10: won by touch in 6 shots, garden 93% in bloom, same outcome as the no-screen run
 PASS  after the last level the map opens
 PASS  no errors or warnings: levels 8-10
 PASS  progress survives closing the game: 10 levels done
 PASS  running out of seeds offers retry, not next
 PASS  no errors or warnings: small phone
-PASS  a stage 1 save is carried over to where that level now lives
+PASS  level 1-1: won by touch in 2 shots, garden 100% in bloom, same outcome as the no-screen run
+FAIL  an old save starts the new levels from the beginning, and its old ratings are kept aside, not deleted
 PASS  no errors or warnings: old save
 
-ALL PASSED
+1 FAILED

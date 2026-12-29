@@ -1,11 +1,11 @@
 import '../sim/detmath';
 import Phaser from 'phaser';
-import { DT, GOURD, MIN_POWER, MUSHROOM, ROOT, SEED_R, Sim, clamp, launchVelocity, quantise, GRAVITY } from '../sim/sim';
-import type { Block, Machine, Plant } from '../sim/sim';
+import { BLOOM, DT, MIN_POWER, MUSHROOM, ROOT, SEED_R, Sim, clamp, launchVelocity, quantise, GRAVITY } from '../sim/sim';
+import type { Machine, Plant } from '../sim/sim';
 import { KINDS } from '../sim/types';
 import type { LevelDef, SeedKind, Shot, SimEvent, Theme } from '../sim/types';
 import type { Body } from 'planck';
-import { C, PX, TEX, THEMES, bakeAll, bakeBackdrop, blockTexture, terrainTexture } from './art';
+import { C, PX, TEX, THEMES, bakeAll, bakeBackdrop, blockTexture, frameTexture, pondTexture, terrainTexture } from './art';
 import type { Sound } from './audio';
 import { save, store } from '../save';
 
@@ -15,7 +15,7 @@ const GROUND_SHOWN = 1.35; // metres of soil under the grass
 type Img = Phaser.GameObjects.Image;
 interface Pose { x: number; y: number; a: number }
 interface Bit { img: Img; x: number; y: number; vx: number; vy: number; va: number; life: number; max: number; g: number; grow: number; s: number; drag: number }
-export interface Hud { update(sim: Sim, sel: SeedKind): void; end(stars: number | null): void; fired(): void }
+export interface Hud { update(sim: Sim, sel: SeedKind): void; end(bloom: number | null): void; fired(): void; /** how much of the garden is showing flowers, 0 to 100 */ bloom(pct: number): void }
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
@@ -37,7 +37,10 @@ export class GameScene extends Phaser.Scene {
   private faces = new Map<number, { pupil: Img; lid: Img; glow: Img; blink: number }>();
   private plantViews = new Map<number, { stem: Img; cap: Img | null; squash: number; sv: number }>();
   private back: Img | null = null;
-  private grass: Img | null = null;
+  private grass: Img[] = [];
+  /** one entry per half metre of soil: its pictures (a cave floor and the roof above it bloom together) and when they open */
+  private beds: { imgs: Img[]; at: number; shown: boolean }[] = [];
+  private shownBloom = -1;
   private earth: Img[] = [];
   private scenery: { img: Img; sway: number; base: number }[] = [];
   /** each solid thing and its cast shadow */
@@ -48,6 +51,7 @@ export class GameScene extends Phaser.Scene {
   /** false while the map covers the garden */
   running = false;
   private settle = 0;
+  private sown = 0;
   private seedImg!: Img;
   private cup!: Img;
   private bulb!: Img;
@@ -87,7 +91,7 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     bakeAll(this.textures);
     this.trail = this.add.graphics().setDepth(5);
-    this.vines = this.add.graphics().setDepth(14);
+    this.vines = this.add.graphics().setDepth(25.2); // bridges and roots, in front of the grass
     this.stalk = this.add.graphics().setDepth(16);
     this.aimG = this.add.graphics().setDepth(26);
     this.bulb = this.pic('bulb', 17);
@@ -104,14 +108,30 @@ export class GameScene extends Phaser.Scene {
   openLevel(level: LevelDef): void {
     this.level = level;
     const w = level.world.width, theme: Theme = level.theme ?? 'dawn', L = level.launcher, P = THEMES[theme];
-    const old = [this.back?.texture.key, this.grass?.texture.key];
+    const old = [this.back?.texture.key, this.grass[0]?.texture.key];
     const [bk, gk] = bakeBackdrop(this.textures, theme, w);
-    this.back?.destroy(); this.grass?.destroy();
+    this.back?.destroy(); for (const g of this.grass) g.destroy();
     for (const k of old) if (k && k !== bk && k !== gk) this.textures.remove(k); // one garden in memory at a time
     this.back = this.add.image((w / 2) * PX, 7.5 * -PX, bk).setDisplaySize((w + 18) * PX, 23 * PX).setDepth(0);
-    this.grass = this.add.image((w / 2) * PX, -0.36 * PX, gk).setDisplaySize((w + 18) * PX, 0.9 * PX).setDepth(25);
+    const ponds = [...(level.ponds ?? [])].sort((p, q) => p.x - q.x), full = w + 18, res = this.textures.get(gk).getSourceImage().width / full;
+    this.grass = []; let from = -9;
+    for (const p of [...ponds, { x: w + 9, w: 0 }]) { // the grass stops at the water's edge
+      const to = p.x - p.w / 2;
+      this.grass.push(this.add.image((w / 2) * PX, -0.36 * PX, gk).setDisplaySize(full * PX, 0.9 * PX).setCrop((from + 9) * res, 0, (to - from) * res, 999).setDepth(25));
+      from = p.x + p.w / 2;
+    }
     for (const e of this.earth) e.destroy();
-    this.earth = (level.terrain ?? []).map((t) => this.add.image(t.x * PX, -t.y * PX, terrainTexture(this.textures, theme, t.w, t.h)).setDisplaySize(t.w * PX, t.h * PX).setRotation(-(t.angle ?? 0)).setDepth(6));
+    const land = level.terrain ?? [], topAt = (x: number, y: number) => land.some((t) => t.look !== 'frame' && Math.abs(t.x - x) < t.w / 2 && Math.abs(t.y - y) < t.h / 2);
+    this.earth = land.map((t) => {
+      const top = t.y + t.h / 2, key = t.look === 'frame' ? frameTexture(this.textures, t.w, t.h) : terrainTexture(this.textures, theme, t.w, t.h, !topAt(t.x, top + 0.1));
+      return this.add.image(t.x * PX, -t.y * PX, key).setDisplaySize(t.w * PX, t.h * PX).setDepth(t.look === 'frame' ? 9 : 6);
+    });
+    for (const p of ponds) this.earth.push(this.add.image(p.x * PX, 0, pondTexture(this.textures, theme, p.w)).setOrigin(0.5, 0).setDisplaySize((p.w + 0.5) * PX, 1.9 * PX).setDepth(24));
+    for (const b of this.beds) for (const i of b.imgs) i.destroy();
+    this.beds = new Sim(level).beds.map((b, i) => {
+      const ys = [0, ...land.filter((t) => t.look !== 'frame' && Math.abs(t.x - b.x) < t.w / 2).map((t) => t.y + t.h / 2)].filter((y) => !topAt(b.x, y + 0.1));
+      return { at: -1, shown: false, imgs: ys.map((y) => this.add.image(b.x * PX, -y * PX, `bed-${theme}-${(i * 7) % 3}`).setOrigin(0.5, 1.2 / 1.7).setDepth(9.7).setVisible(false).setFlipX(i % 2 > 0)) };
+    });
     // living scenery: ferns behind the action, dark leaves in the corners
     for (const s of this.scenery) s.img.destroy();
     this.scenery = [];
@@ -151,6 +171,8 @@ export class GameScene extends Phaser.Scene {
     this.pull = null; this.whip = null; this.queued = null;
     this.acc = this.freeze = this.slowT = this.trauma = this.push = 0; this.slowTo = 1; this.endIn = -1; this.idle = 0;
     this.settle = 0;
+    for (const b of this.beds) { b.at = -1; b.shown = false; for (const i of b.imgs) i.setVisible(false); }
+    this.shownBloom = -1; this.sown = 0;
     this.sound2.slow(false);
     const L = this.level.launcher; this.cupPos = { x: L.x, y: L.y }; this.cupVel = { x: 0, y: 0 };
     this.remember();
@@ -231,7 +253,7 @@ export class GameScene extends Phaser.Scene {
     if (n > 5) this.acc = 0;
     if (this.queued && this.sim.phase === 'ready') this.fire(this.queued);
     this.moveBits(real * scale);
-    if (this.endIn > 0 && (this.endIn -= real) <= 0) this.hud.end(this.sim.phase === 'won' ? this.sim.stars : 0);
+    if (this.endIn > 0 && (this.endIn -= real) <= 0) this.hud.end(this.sim.phase === 'won' ? this.sim.bloom : 0);
     this.trauma = Math.max(0, this.trauma - real * 2.4);
     const wantPush = this.sim.phase === 'won' && this.endIn > 0 && !reduced ? 1 : 0;
     this.push += (wantPush - this.push) * Math.min(1, real * 5);
@@ -288,28 +310,28 @@ export class GameScene extends Phaser.Scene {
       case 'hit': {
         s.hit(e.mat, e.force);
         const k = clamp(e.force / 16, 0, 1);
-        if (e.bySeed && e.force > 5) { this.freeze = Math.max(this.freeze, 0.025 + 0.035 * k); this.shake(0.2 + 0.35 * k); buzz(10 + 15 * k); }
+        if (e.bySeed && e.force > 5 && e.mat !== 'machine') { this.freeze = Math.max(this.freeze, 0.025 + 0.035 * k); this.shake(0.2 + 0.35 * k); buzz(10 + 15 * k); }
         else if (e.force > 9) this.shake(0.25 * k);
         if (e.force > 2.5) this.puff(e.x, e.y, 2 + Math.round(k * 5), 0.35 + k * 0.5);
-        if (e.mat === 'wood' || e.mat === 'stone') this.chips(e.mat, e.x, e.y, Math.round(k * 5), 3);
+        if (e.mat === 'bamboo' || e.mat === 'scrap') this.chips(e.mat, e.x, e.y, Math.round(k * 5), 3);
         if (e.bySeed && e.force > 11) this.slow(0.16, 0.3, e.x, e.y);
         break;
       }
       case 'break': {
         s.break(e.mat);
-        const n = Math.round(clamp(e.w * e.h * (e.mat === 'glass' ? 40 : 12), 6, 22)), c = Math.cos(e.angle), q = Math.sin(e.angle);
+        const n = Math.round(clamp(e.w * e.h * (e.mat === 'clay' ? 30 : 12), 6, 22)), c = Math.cos(e.angle), q = Math.sin(e.angle);
         for (let i = 0; i < n; i++) {
           const lx = (Math.random() - 0.5) * e.w, ly = (Math.random() - 0.5) * e.h;
           this.bit('p-' + e.mat, e.x + lx * c - ly * q, e.y + lx * q + ly * c, e.vx * 0.6 + (Math.random() - 0.4) * 6, e.vy * 0.6 + Math.random() * 5, 0.7 + Math.random() * 0.7, 0.6 + Math.random() * 0.8);
         }
         this.puff(e.x, e.y, 5, 0.7);
-        this.shake(e.mat === 'stone' ? 0.6 : 0.35);
-        this.slow(e.mat === 'stone' ? 0.28 : 0.15, 0.28, e.x, e.y);
+        this.shake(e.mat === 'scrap' ? 0.5 : 0.3);
+        this.slow(e.mat === 'scrap' ? 0.24 : 0.15, 0.28, e.x, e.y);
         break;
       }
-      case 'dead': {
-        s.dead(); buzz(30); this.shake(0.55); this.bloom(e.x, e.id);
-        for (let i = 0; i < 7; i++) this.bit('p-gear', e.x, e.y, (Math.random() - 0.5) * 9, 2 + Math.random() * 7, 1 + Math.random() * 0.6, 0.7 + Math.random() * 0.7);
+      case 'freed': {
+        s.freed(); buzz(30); this.shake(0.3); this.flower(e.x, e.y, e.id); this.wake(e.x, BLOOM.machine, 0.25);
+        for (let i = 0; i < 5; i++) this.bit('p-gear', e.x, e.y, (Math.random() - 0.5) * 9, 2 + Math.random() * 7, 1 + Math.random() * 0.6, 0.7 + Math.random() * 0.7);
         for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283, b = this.bit('p-petal', e.x, e.y, Math.cos(a) * (3 + Math.random() * 3), 2 + Math.sin(a) * 4, 1.3 + Math.random() * 0.8, 1 + Math.random() * 0.7); if (b) { b.g = 2.2; b.drag = 1.6; b.img.setTint([0xffcf5c, 0xff9db2, 0xfff1dc][i % 3]); } }
         this.ring(e.x, e.y, 0xffe9b8, 3.4);
         { const b = this.bit('glow', e.x, e.y, 0, 0, 0.55, 0.9 * (TEX / 48)); if (b) { b.g = 0; b.va = 0; b.grow = 1.6; b.img.setBlendMode('ADD'); } }
@@ -317,19 +339,31 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'bounce': { const v = this.plantViews.get(e.plant); if (v) { v.squash = 0.45; v.sv = 0; } s.bounce(); buzz(15); this.ring(e.x, e.y, 0xff9db2, 2); this.shake(0.2); break; }
-      case 'root': s.grow(e.kind); if (e.kind === 'root') { this.shake(0.3); buzz(25); this.puff(e.x, 0.1, 8, 0.9); } this.puff(e.x, e.y + 0.1, 6, 0.6); for (let i = 0; i < 7; i++) this.bit('leaf', e.x, e.y + 0.2, (Math.random() - 0.5) * 5, 2 + Math.random() * 3, 0.7, 0.5); break;
+      case 'root': s.grow(e.kind); this.wake(e.x, BLOOM.plant, 0.3); if (e.kind === 'root') { this.shake(0.3); buzz(25); this.puff(e.x, 0.1, 8, 0.9); } this.puff(e.x, e.y + 0.1, 6, 0.6); for (let i = 0; i < 7; i++) this.bit('leaf', e.x, e.y + 0.2, (Math.random() - 0.5) * 5, 2 + Math.random() * 3, 0.7, 0.5); break;
       case 'grab': s.grab(); this.ring(e.x, e.y, 0xa8e6a1, 1.3); break;
+      case 'sow': { // the seeds that were not needed fly out and are sown
+        const n = this.sown++, L = this.level.launcher, T = 0.75, b = this.bit('seed-' + this.spareKind(n), L.x, L.y, (e.x - L.x) / T, (GRAVITY * T) / 2 - L.y / T, T, 0.8);
+        if (b) { b.drag = 0; b.img.setDepth(27); }
+        this.wake(e.x, this.level.spread / 2, T - 0.05 + n * 0.12); break;
+      }
+      case 'splash': s.splash(); for (let i = 0; i < 12; i++) this.bit('p-drop', e.x + (Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 4, 3 + Math.random() * 5, 0.6 + Math.random() * 0.3, 0.6 + Math.random() * 0.8); this.ring(e.x, -0.3, 0xffffff, 2); break;
       case 'lost': s.hit('ground', 3); break;
       case 'ready': this.idle = 0; this.hud.update(this.sim, this.selected); break;
       case 'won': {
-        const best = save.best[this.level.id] ?? 0; if (e.stars > best) { save.best[this.level.id] = e.stars; store(); }
+        const best = save.best[this.level.id] ?? 0; if (e.bloom > best) { save.best[this.level.id] = e.bloom; store(); }
         const d = [...this.sim.machines].reverse().find((m) => !m.alive); if (d) this.slowCool = 0;
         this.slow(0.55, 0.16, this.focus.x, this.focus.y);
-        this.endIn = 1.5; this.hud.update(this.sim, this.selected); break;
+        this.endIn = 2.1; this.hud.update(this.sim, this.selected); break;
       }
       case 'failed': s.fail(); this.endIn = 0.35; this.hud.update(this.sim, this.selected); break;
     }
   }
+
+  /** These beds come into flower, spreading outwards from x. */
+  private wake(x: number, r: number, delay: number): void {
+    this.sim.beds.forEach((b, i) => { const d = Math.abs(b.x - x), v = this.beds[i]; if (b.bloom && v.at < 0 && d <= r) v.at = this.clock + delay + d * 0.09; });
+  }
+  private spareKind(n: number): SeedKind { let k = n; for (const s of KINDS) { if (k < this.sim.left[s]) return s; k -= this.sim.left[s]; } return 'vine'; }
 
   private shake(v: number): void { if (!reduced) this.trauma = Math.min(0.8, Math.max(this.trauma, v)); }
   private slow(dur: number, to: number, x: number, y: number): void {
@@ -346,7 +380,7 @@ export class GameScene extends Phaser.Scene {
     img.rotation = Math.random() * 6; this.bits.push(b);
     return b;
   }
-  private chips(mat: 'wood' | 'stone', x: number, y: number, n: number, v: number): void { for (let i = 0; i < n; i++) this.bit('p-' + mat, x, y, (Math.random() - 0.5) * v * 2, Math.random() * v * 1.4, 0.5 + Math.random() * 0.4, 0.4 + Math.random() * 0.5); }
+  private chips(mat: 'bamboo' | 'scrap', x: number, y: number, n: number, v: number): void { for (let i = 0; i < n; i++) this.bit('p-' + mat, x, y, (Math.random() - 0.5) * v * 2, Math.random() * v * 1.4, 0.5 + Math.random() * 0.4, 0.4 + Math.random() * 0.5); }
   private puff(x: number, y: number, n: number, s: number): void { for (let i = 0; i < n; i++) { const b = this.bit('p-dust', x, y, (Math.random() - 0.5) * 3, Math.random() * 1.6, 0.35 + Math.random() * 0.35, s * (0.7 + Math.random() * 0.6) * (TEX / 48)); if (b) { b.g = -0.6; b.drag = 3; b.grow = 1.6; b.va = 0; } } }
   private ring(x: number, y: number, tint: number, size: number): void { const b = this.bit('ring', x, y, 0, 0, 0.38, 0.35 * (TEX / 96)); if (b) { b.g = 0; b.va = 0; b.grow = size * 3; b.img.setTint(tint); } }
   private recycle(b: Bit): void { b.img.setVisible(false); this.spare.push(b.img); }
@@ -381,7 +415,7 @@ export class GameScene extends Phaser.Scene {
       let img = this.sprites.get(b.id);
       if (!b.alive) { if (img) { img.destroy(); this.sprites.delete(b.id); } continue; }
       const key = blockTexture(this.textures, b.mat, b.w, b.h, b.hp < b.maxHp * 0.62);
-      if (!img) { img = this.pic(key, b.mat === 'glass' ? 11 : 10); this.sprites.set(b.id, img); }
+      if (!img) { img = this.pic(key, 10); this.sprites.set(b.id, img); }
       else if (img.texture.key !== key) img.setTexture(key);
       this.place(img, this.pose(b.body, k));
     }
@@ -412,8 +446,8 @@ export class GameScene extends Phaser.Scene {
     for (const p of this.sim.plants) {
       seen.add(p.id);
       const h = this.pose(p.host, k), c = Math.cos(h.a), n = Math.sin(h.a), x = h.x + p.lx * c - p.ly * n, y = h.y + p.lx * n + p.ly * c, a = h.a + p.la;
-      if (p.kind === 'vine') { this.drawVine(p, x, y, k); continue; }
-      if (p.kind === 'root' || p.kind === 'gourd') { this.drawBody(p, k); continue; }
+      if (p.kind === 'vine') { this.drawBridge(p); continue; }
+      if (p.kind === 'root') { this.drawRoot(p, x, y); continue; }
       let v = this.plantViews.get(p.id);
       if (!v || !v.cap) { v = { stem: this.pic('stem', 14).setOrigin(0.5, 0.98), cap: this.pic('cap', 15).setOrigin(0.5, 0.78), squash: 0, sv: 0 }; this.plantViews.set(p.id, v); }
       v.sv += (-v.squash * 520 - v.sv * 11) / 60; v.squash += v.sv / 60;
@@ -426,26 +460,15 @@ export class GameScene extends Phaser.Scene {
     for (const [id, v] of this.plantViews) if (!seen.has(id)) { v.stem.destroy(); v.cap?.destroy(); this.plantViews.delete(id); }
   }
 
-  private drawBody(p: Plant, k: number): void {
-    let v = this.plantViews.get(p.id);
-    if (!v) { v = { stem: this.pic(p.kind, p.kind === 'root' ? 9 : 14), cap: null, squash: 0, sv: 0 }; this.plantViews.set(p.id, v); }
-    const q = this.pose(p.body!, k);
-    if (p.kind === 'gourd') { this.place(v.stem, q); v.stem.setScale((PX / TEX) * (p.size / GOURD.r) * (1 + (p.age < GOURD.steps ? Math.sin(p.age * 0.6) * 0.04 : 0))); return; }
-    // only the part that has broken through the soil shows
-    const shown = clamp(q.y + ROOT.h / 2 + 0.05 - p.ty, 0, 2.7), shake = p.age < ROOT.steps ? Math.sin(p.age * 2.1) * 0.03 : 0;
-    v.stem.setOrigin(0.5, 0.05 / 2.7).setPosition((q.x + shake) * PX, -(q.y + ROOT.h / 2) * PX).setCrop(0, 0, 1.2 * TEX, shown * TEX);
-    if (p.age < ROOT.steps && p.age % 5 === 0) this.puff(q.x + (Math.random() - 0.5), p.ty + 0.1, 1, 0.6);
-  }
-
   /** Where a machine falls silent, the garden takes the spot back. */
-  private bloom(x: number, id: number): void {
-    let y = 0; for (const t of this.level.terrain ?? []) if (!t.angle && Math.abs(t.x - x) < t.w / 2) y = Math.max(y, t.y + t.h / 2);
-    this.flowers.push({ img: this.pic('flower-' + (id % 3), 8).setOrigin(0.5, 0.97).setPosition(x * PX, -(y - 0.05) * PX).setScale(0.001), t: -0.5 });
+  private flower(x: number, y: number, id: number): void {
+    let g = 0; for (const t of this.level.terrain ?? []) { const top = t.y + t.h / 2; if (Math.abs(t.x - x) < t.w / 2 && top < y) g = Math.max(g, top); }
+    this.flowers.push({ img: this.pic('flower-' + (id % 3), 8).setOrigin(0.5, 0.97).setPosition(x * PX, -(g - 0.05) * PX).setScale(0.001), t: -0.25 });
   }
   /** Cut-paper depth: every solid thing drops a soft copy of itself behind it, and darkens the ground it stands on. */
   private drawShades(): void {
     const solid: Img[] = [...this.sprites.values(), this.bulb, this.cup, this.seedImg];
-    for (const v of this.plantViews.values()) { if (v.cap || v.stem.texture.key === 'gourd') solid.push(v.stem); if (v.cap) solid.push(v.cap); }
+    for (const v of this.plantViews.values()) { if (v.cap) solid.push(v.stem); if (v.cap) solid.push(v.cap); }
     const keep = new Set(solid);
     for (const [o, s] of this.shades) if (!keep.has(o)) { s.destroy(); this.shades.delete(o); }
     for (const o of solid) {
@@ -456,7 +479,8 @@ export class GameScene extends Phaser.Scene {
     }
     let n = 0;
     const floor = (x: number, y: number, half: number) => {
-      let g = 0; for (const t of this.level.terrain ?? []) if (!t.angle && Math.abs(t.x - x) < t.w / 2 && y > t.y) g = Math.max(g, t.y + t.h / 2);
+      if ((this.level.ponds ?? []).some((p) => Math.abs(p.x - x) < p.w / 2)) return;
+      let g = 0; for (const t of this.level.terrain ?? []) if (Math.abs(t.x - x) < t.w / 2 && y > t.y) g = Math.max(g, t.y + t.h / 2);
       const up = y - g; if (up > 2.2 || up < -0.3) return;
       const f = (this.floors[n] ??= this.add.image(0, 0, 'floor-shade').setDepth(9.5)); n++;
       f.setVisible(true).setPosition(x * PX, -(g - 0.03) * PX).setScale((half + 0.35) * (PX / 48), 0.85 * (PX / 48)).setAlpha(0.75 * (1 - Math.max(0, up) / 2.2));
@@ -464,7 +488,6 @@ export class GameScene extends Phaser.Scene {
     const under = (b: Body, w: number, h: number) => { const p = b.getPosition(), c = Math.abs(Math.cos(b.getAngle())), q = Math.abs(Math.sin(b.getAngle())); floor(p.x, p.y - (w * q + h * c) / 2, (w * c + h * q) / 2); };
     for (const b of this.sim.blocks) if (b.alive) under(b.body, b.w, b.h);
     for (const m of this.sim.machines) if (m.alive) under(m.body, m.size, m.size);
-    for (const p of this.sim.plants) if (p.kind === 'gourd' && p.body) under(p.body, p.size * 2, p.size * 2);
     if (this.sim.seed) under(this.sim.seed.body, 0.68, 0.68);
     floor(this.level.launcher.x, 0, 1);
     for (; n < this.floors.length; n++) this.floors[n].setVisible(false);
@@ -474,26 +497,58 @@ export class GameScene extends Phaser.Scene {
     const dt = 1 / 60;
     for (const [i, s] of this.scenery.entries()) s.img.setRotation(s.base + Math.sin(this.clock * 0.9 + i * 0.8) * s.sway);
     for (const f of this.flowers) { f.t += dt; const t = clamp(f.t / 0.7, 0, 1), s = t <= 0 ? 0.001 : 1 - Math.pow(1 - t, 3) * Math.cos(t * 8); f.img.setScale((PX / TEX) * s).setRotation(Math.sin(this.clock * 1.4 + f.img.x) * 0.05); }
+    let open = 0;
+    this.beds.forEach((b, i) => {
+      if (b.at < 0 || this.clock < b.at) return;
+      open++;
+      if (!b.shown) { b.shown = true; for (const g of b.imgs) g.setVisible(true); const at = this.sim.beds[i]; if (i % 2) { const p = this.bit('p-petal', at.x, at.y + 0.5, (Math.random() - 0.5) * 2, 2 + Math.random() * 2, 0.8, 0.8); if (p) { p.g = 3; p.drag = 1.5; p.img.setTint([0xffcf5c, 0xff9db2, 0xfff1dc][i % 3]); } } }
+      const t = clamp((this.clock - b.at) / 0.6, 0, 1), s = t >= 1 ? 1 : 1 - Math.pow(1 - t, 3) * Math.cos(t * 8), sway = Math.sin(this.clock * 1.7 + i * 0.6) * 0.035;
+      for (const g of b.imgs) g.setScale((PX / TEX) * (0.6 + 0.4 * s), (PX / TEX) * Math.max(0.05, s)).setRotation(sway);
+    });
+    const pct = Math.round((100 * open) / Math.max(1, this.beds.length));
+    if (pct !== this.shownBloom) { if (pct > this.shownBloom && pct > 0) this.sound2.petal(Math.floor(pct / 10)); this.shownBloom = pct; this.hud.bloom(pct); }
     const w = this.level.world.width, dusk = this.level.theme === 'dusk';
     for (const m of this.motes) { const u = this.clock * 0.25 + m.s, x = (m.x + this.clock * 0.18) % (w + 4) - 2; m.img.setPosition((x + Math.sin(u * 2.1) * 0.7) * PX, -(m.y + Math.sin(u * 1.7) * 0.6) * PX).setScale(dusk ? 0.5 : 0.28).setAlpha(dusk ? 0.35 + 0.35 * Math.sin(u * 7) : 0.45); }
   }
 
-  private drawVine(p: Plant, x: number, y: number, k: number): void {
-    const g = this.vines, grow = clamp(p.age / 18, 0, 1), sway = Math.sin(this.clock * 2 + p.id) * 0.06;
-    const leaf = (lx: number, ly: number, a: number, s: number, col = C.leaf) => {
-      const dx = Math.cos(a) * s, dy = Math.sin(a) * s, nx = -dy * 0.32, ny = dx * 0.32;
-      g.fillStyle(col).fillPoints([[0, 0], [0.3, 1], [0.6, 0.9], [1, 0], [0.6, -0.9], [0.3, -1]].map(([u, w]) => new Phaser.Math.Vector2((lx + dx * u + nx * w) * PX, -(ly + dy * u + ny * w) * PX)), true);
+  private leaf(x: number, y: number, a: number, s: number, col: number = C.leaf): void {
+    const dx = Math.cos(a) * s, dy = Math.sin(a) * s, nx = -dy * 0.32, ny = dx * 0.32;
+    this.vines.fillStyle(col).fillPoints([[0, 0], [0.3, 1], [0.6, 0.9], [1, 0], [0.6, -0.9], [0.3, -1]].map(([u, w]) => new Phaser.Math.Vector2((x + dx * u + nx * w) * PX, -(y + dy * u + ny * w) * PX)), true);
+  }
+  private line(pts: number[][], w: number, col: number, alpha = 1): void { const g = this.vines; g.lineStyle(w * PX, col, alpha).beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x * PX, -y * PX) : g.moveTo(x * PX, -y * PX))); g.strokePath(); }
+
+  /** Two twisted vines with a leafy deck. Bright beads run along it, the way it will carry a seed. */
+  private drawBridge(p: Plant): void {
+    const o = p.body!.getPosition(), L = p.length, g = this.vines, n = Math.max(2, Math.round(L * 5));
+    if (L <= 0) { for (const a of [0.6, 1.57, 2.5]) this.leaf(o.x, o.y, a, 0.05 * p.age, C.vine); return; }
+    const wave = (ph: number, amp: number) => Array.from({ length: n + 1 }, (_, i) => { const u = (i / n) * L; return [o.x + u, o.y - 0.1 + Math.sin(u * 5 + ph) * amp * Math.min(1, u * 2, (L - u) * 2 + 0.3)]; });
+    for (let u = 0.45; u < L - 0.1; u += 0.7) this.leaf(o.x + u, o.y - 0.14, -1.2 + Math.sin(this.clock * 1.6 + u) * 0.18, 0.42, Math.round(u / 0.7) % 2 ? C.vine : C.vineDark);
+    this.line([[o.x - 0.05, o.y - 0.12], [o.x + L, o.y - 0.12]], 0.3, 0x1d5238);
+    this.line(wave(0, 0.1), 0.14, C.vineDark); this.line(wave(3.14, 0.1), 0.14, C.vine);
+    this.line([[o.x + 0.1, o.y + 0.02], [o.x + L, o.y + 0.02]], 0.17, 0x1d5238); this.line([[o.x + 0.12, o.y + 0.035], [o.x + L - 0.03, o.y + 0.035]], 0.1, 0xa8e6a1);
+    for (let u = 0.3; u < L; u += 0.7) this.leaf(o.x + u, o.y + 0.04, 0.7, 0.2, C.leaf);
+    if (p.done) for (let i = 0; i < 4; i++) { const u = (((this.clock * 0.35 + i / 4) % 1) * L); g.fillStyle(0xfff6c9, 0.9 * Math.min(1, u * 2, (L - u) * 2)).fillCircle((o.x + u) * PX, -(o.y + 0.04) * PX, 0.055 * PX); }
+    for (const a of [2.6, 2.1, 1.6]) this.leaf(o.x, o.y, a, 0.45, a > 2 ? C.vine : C.leaf); // where it is rooted
+    this.leaf(o.x + L - 0.05, o.y, 0.9, 0.3); this.leaf(o.x + L - 0.05, o.y - 0.05, -0.6, 0.3, C.vine);
+  }
+
+  /** Roots shoot out to everything within reach, pull it apart, and stay behind as a knotted stump. */
+  private drawRoot(p: Plant, x: number, y: number): void {
+    const bark = 0x8a5d3d, dark = 0x4a2c24, light = 0xc9986a;
+    const arm = (tx: number, ty: number, u: number, w: number, ph: number) => {
+      const dx = tx - x, dy = ty - y - 0.1, N = 10, pts: number[][] = [];
+      for (let i = 0; i <= Math.ceil(N * u); i++) { const t = Math.min(i / N, u), b = Math.sin(t * 3.14) * 0.22; pts.push([x + dx * t - dy * b * 0.6 + Math.sin(t * 11 + ph) * 0.05, y + 0.1 + dy * t + Math.abs(dx) * b * 0.5]); }
+      if (pts.length < 2) return;
+      this.line(pts, w + 0.07, dark); this.line(pts, w, bark); this.line(pts.map(([a, b]) => [a - 0.02, b + 0.03]), w * 0.3, light);
     };
-    for (const [a, s] of [[0.5, 0.5], [2.6, 0.5], [1.1, 0.62], [2.0, 0.62], [1.55, 0.5]]) leaf(x, y, a + sway, s * grow, s > 0.55 ? C.vine : C.leaf);
-    const b = p.target as Block | null;
-    if (!b?.alive || p.reach <= 0) return;
-    const bp = this.pose(b.body, k), c = Math.cos(bp.a), n = Math.sin(bp.a), ax = bp.x + p.tx * c - p.ty * n, ay = bp.y + p.tx * n + p.ty * c;
-    const sx = x, sy = y + 0.2, dx = ax - sx, dy = ay - sy, d = Math.sqrt(dx * dx + dy * dy) || 1, slack = p.age < 26 ? 0.5 : p.rope ? 0.1 : 0.03;
-    const pts: { x: number; y: number }[] = [], N = 18, M = Math.max(1, Math.round(N * p.reach));
-    for (let i = 0; i <= M; i++) { const u = i / N, w = Math.sin(u * Math.PI) * slack * Math.sin(u * 9 + this.clock * 3) * Math.min(1, d); pts.push({ x: sx + dx * u - (dy / d) * w, y: sy + dy * u + (dx / d) * w }); }
-    for (const [w, col, o] of [[0.17, C.vineDark, 0], [0.09, C.vine, 0.02]] as const) { g.lineStyle(w * PX, col).beginPath(); pts.forEach((q, i) => (i ? g.lineTo(q.x * PX, -(q.y + o) * PX) : g.moveTo(q.x * PX, -(q.y + o) * PX))); g.strokePath(); }
-    for (let i = 3; i < pts.length - 1; i += 3) leaf(pts[i].x, pts[i].y, Math.atan2(dy, dx) + (i % 2 ? 1 : -1) * 1 + sway, 0.3);
-    if (p.reach >= 1) { const r = Math.min(b.w, b.h) * 0.62; g.lineStyle(0.1 * PX, C.vine); for (const o of [-0.13, 0, 0.13]) { const vert = b.h > b.w, ox = vert ? 0 : clamp(p.tx + o, -b.w / 2, b.w / 2), oy = vert ? clamp(p.ty + o, -b.h / 2, b.h / 2) : 0; const pa = vert ? [[-r, oy - 0.05], [r, oy + 0.05]] : [[ox - 0.05, -r], [ox + 0.05, r]]; const w = pa.map(([u, v]) => [bp.x + u * c - v * n, bp.y + u * n + v * c]); g.lineBetween(w[0][0] * PX, -w[0][1] * PX, w[1][0] * PX, -w[1][1] * PX); } }
+    p.prey.forEach((q, i) => {
+      const hit = ROOT.from + i * ROOT.every, u = p.age < hit ? clamp((p.age - hit + 16) / 16, 0, 1) : clamp(1 - (p.age - hit) / 26, 0.38, 1);
+      if (u > 0) arm(q.x, q.y, u, 0.13, i);
+    });
+    const s = clamp(p.age / 14, 0, 1);
+    for (const [a, l] of [[0.25, 0.75], [0.9, 0.6], [1.5, 0.7], [2.2, 0.62], [2.9, 0.75]]) arm(x + Math.cos(a) * l, y + Math.sin(a) * l * 0.8, s, 0.12, a);
+    this.vines.fillStyle(dark).fillEllipse(x * PX, -(y + 0.12) * PX, 0.62 * s * PX, 0.4 * s * PX); this.vines.fillStyle(bark).fillEllipse(x * PX, -(y + 0.13) * PX, 0.52 * s * PX, 0.31 * s * PX);
+    this.leaf(x + 0.05, y + 0.28, 1.2, 0.34 * s); this.leaf(x - 0.05, y + 0.28, 2.0, 0.28 * s, C.vine);
   }
 
   private drawLauncher(k: number): void {

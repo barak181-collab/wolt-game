@@ -18,22 +18,25 @@ button:focus-visible{outline:3px solid #ffcf5c;outline-offset:2px}
 .seed.sel{background:#6b4a7d;box-shadow:0 0 0 3px #ffcf5c,0 3px 0 3px #3a244055}
 .seed.empty{opacity:.35}
 .seed b{position:absolute;right:-5px;bottom:-5px;min-width:21px;height:21px;border-radius:11px;background:var(--paper);color:var(--ink);font:800 15px/23px Grandstander,system-ui,sans-serif;text-align:center;pointer-events:none}
-#stars{display:flex;margin-right:4px;filter:drop-shadow(0 2px 0 #3a244055)}
-#stars svg{width:30px;height:30px;transition:transform .35s,opacity .35s}
-#stars svg.off{opacity:.3;transform:scale(.72) rotate(-30deg)}
+#bloom{display:flex;align-items:center;gap:5px;height:44px;margin-right:2px;padding:0 11px 0 5px;border-radius:17px;background:#4a3357;box-shadow:0 3px 0 #3a244055}
+#bloom svg{width:36px;height:36px}
+#bloom b{min-width:44px;font:800 19px/22px Grandstander,system-ui,sans-serif;color:var(--paper);text-align:right}
 #end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(#3a2440aa,#3a244055 70%);animation:in .18s}
 #end[hidden]{display:none}
-#endstars{display:flex;gap:6px;align-items:flex-end}
-#endstars svg{width:92px;height:92px;filter:drop-shadow(0 5px 0 #3a244088)}
-#endstars svg:nth-child(2){width:116px;height:116px;margin-bottom:12px}
-#endstars svg.got{animation:pop .45s cubic-bezier(.2,1.9,.4,1) backwards}
+#endbloom{display:flex;flex-direction:column;align-items:center}
+#endbloom svg{width:150px;height:150px;overflow:visible;filter:drop-shadow(0 5px 0 #3a244088)}
+#endbloom .got{transform-box:fill-box;transform-origin:50% 100%;animation:petal .4s cubic-bezier(.2,1.9,.4,1) backwards}
+#endbloom b{position:relative;margin-top:-94px;height:94px;font:800 24px/38px Grandstander,system-ui,sans-serif;color:var(--ink)}
+#end.full #endbloom svg{filter:drop-shadow(0 0 22px #ffcf5c) drop-shadow(0 5px 0 #3a244088)}
+#end:not(.won) #endbloom{display:none}
 #end button{width:70px;height:70px;border-radius:25px;padding:14px}#end .group{gap:16px}
 #end.won #next,#end.lost #again{width:88px;height:88px;border-radius:31px;padding:18px;background:#ffcf5c;animation:pulse 1.4s infinite}
 @keyframes in{from{opacity:0}}
+@keyframes petal{from{transform:scale(0)}}
 @keyframes pop{from{transform:scale(0) rotate(-70deg)}}
 @keyframes pulse{50%{transform:scale(1.07)}}
-@media(max-height:330px),(orientation:portrait) and (max-width:330px){button{width:44px;height:44px}#endstars svg{width:66px;height:66px}#endstars svg:nth-child(2){width:84px;height:84px}#end button{width:58px;height:58px}#end.won #next,#end.lost #again{width:72px;height:72px}}
-@media(prefers-reduced-motion:reduce){#end button,#map *,#hint *,#endstars svg.got,#end{animation:none}}
+@media(max-height:330px),(orientation:portrait) and (max-width:330px){button{width:44px;height:44px}#endbloom svg{width:124px;height:124px}#endbloom b{margin-top:-80px;height:80px;font-size:20px}#bloom{height:38px}#bloom svg{width:30px;height:30px}#end button{width:58px;height:58px}#end.won #next,#end.lost #again{width:72px;height:72px}}
+@media(prefers-reduced-motion:reduce){#end button,#map *,#hint *,#endbloom .got,#end{animation:none}}
 #hint{position:absolute;pointer-events:none;width:168px;height:104px;border-radius:26px;background:var(--paper);box-shadow:0 4px 0 #3a244044;animation:pop .4s cubic-bezier(.2,1.6,.4,1)}
 #hint svg{display:block;width:100%;height:100%;border-radius:26px}
 #hint:after{content:'';position:absolute;left:26px;bottom:-11px;border:12px solid transparent;border-top-color:var(--paper);border-bottom:0}
