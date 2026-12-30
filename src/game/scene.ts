@@ -1,6 +1,6 @@
 import '../sim/detmath';
 import Phaser from 'phaser';
-import { BLOOM, DT, MIN_POWER, MUSHROOM, ROOT, SEED_R, Sim, clamp, launchVelocity, quantise, GRAVITY } from '../sim/sim';
+import { BLOOM, DT, MUSHROOM, ROOT, Sim, clamp, launchVelocity, GRAVITY } from '../sim/sim';
 import type { Machine, Plant } from '../sim/sim';
 import { KINDS } from '../sim/types';
 import type { LevelDef, SeedKind, Shot, SimEvent, Theme } from '../sim/types';
@@ -8,9 +8,10 @@ import type { Body } from 'planck';
 import { C, PX, TEX, THEMES, bakeAll, bakeBackdrop, blockTexture, frameTexture, pondTexture, terrainTexture } from './art';
 import type { Sound } from './audio';
 import { save, store } from '../save';
+import { LEAD, shotThrough, spotOf } from './aim';
+import type { Spot } from './aim';
 
-const PULL = 2.9;          // how far the cup can be drawn back, metres
-const WHIP = 0.055;        // seconds the stalk takes to snap forward
+const BREATH = 0.09;       // seconds a breath takes to climb the stalk
 const GROUND_SHOWN = 1.35; // metres of soil under the grass
 type Img = Phaser.GameObjects.Image;
 interface Pose { x: number; y: number; a: number }
@@ -57,6 +58,9 @@ export class GameScene extends Phaser.Scene {
   private bulb!: Img;
   private eyes: Img[] = [];
   private hand!: Img;
+  private firefly!: Img;
+  private flyGlow!: Img;
+  private wings: Img[] = [];
   private stalk!: Phaser.GameObjects.Graphics;
   private vines!: Phaser.GameObjects.Graphics;
   private trail!: Phaser.GameObjects.Graphics;
@@ -64,15 +68,19 @@ export class GameScene extends Phaser.Scene {
   private bits: Bit[] = [];
   private spare: Img[] = [];
 
-  private pull: { x: number; y: number } | null = null;
+  /** where the finger has led the firefly, metres from the launcher; null when nobody is aiming */
+  private lead: Spot | null = null;
+  private fly = { x: 0, y: 0 };
   private cupPos = { x: 0, y: 0 };
   private cupVel = { x: 0, y: 0 };
-  private whip: { t: number; from: { x: number; y: number }; shot: Shot } | null = null;
+  private breath: { t: number; shot: Shot } | null = null;
+  private swell = 0;
+  private demo: Shot | null = null;
   private queued: Shot | null = null;
   private lastTick = 0;
   private path: { x: number; y: number }[] = [];
   private oldPath: { x: number; y: number }[] = [];
-  private oldPull: { x: number; y: number } | null = null;
+  private oldSpot: Spot | null = null;
 
   private freeze = 0;
   private slowT = 0;
@@ -99,6 +107,7 @@ export class GameScene extends Phaser.Scene {
     this.seedImg = this.pic('seed-vine', 19);
     this.cup = this.pic('cup', 20).setOrigin(0.5, 0.4);
     this.hand = this.pic('hand', 30).setOrigin(0.3, 0.1).setVisible(false);
+    this.flyGlow = this.add.image(0, 0, 'glow').setDepth(27).setBlendMode('ADD'); this.wings = [-1, 1].map(() => this.pic('wing', 27.5).setOrigin(0.5, 1)); this.firefly = this.pic('firefly', 28);
     for (let i = 0; i < 16; i++) this.motes.push({ img: this.pic('p-dust', 7), x: Math.random() * 30, y: 0.8 + Math.random() * 8, s: Math.random() * 100 });
     this.openLevel(this.level);
     this.booted();
@@ -140,7 +149,7 @@ export class GameScene extends Phaser.Scene {
     for (const [x, s] of [[-2.2, 1.1], [-0.4, 0.85], [w + 0.5, 0.9], [w + 2.4, 1.15]]) put('fore-' + theme, x, -1.5, s, 28, 0.03, 48, 0.5);
     for (const m of this.motes) m.img.setTint(P.mote).setBlendMode(theme === 'noon' ? 'NORMAL' : 'ADD');
     this.bulb.setPosition(L.x * PX, -0.62 * PX);
-    this.path = []; this.oldPath = []; this.oldPull = null;
+    this.path = []; this.oldPath = []; this.oldSpot = null;
     this.layout();
     this.restart();
   }
@@ -168,13 +177,13 @@ export class GameScene extends Phaser.Scene {
     for (const b of this.bits) this.recycle(b);
     this.sprites.clear(); this.faces.clear(); this.plantViews.clear(); this.prev.clear(); this.bits = [];
     if (this.path.length) { this.oldPath = this.path; this.path = []; }
-    this.pull = null; this.whip = null; this.queued = null;
+    this.lead = null; this.breath = null; this.queued = null; this.swell = 0;
     this.acc = this.freeze = this.slowT = this.trauma = this.push = 0; this.slowTo = 1; this.endIn = -1; this.idle = 0;
     this.settle = 0;
     for (const b of this.beds) { b.at = -1; b.shown = false; for (const i of b.imgs) i.setVisible(false); }
     this.shownBloom = -1; this.sown = 0;
     this.sound2.slow(false);
-    const L = this.level.launcher; this.cupPos = { x: L.x, y: L.y }; this.cupVel = { x: 0, y: 0 };
+    const L = this.level.launcher; this.cupPos = { x: L.x, y: L.y }; this.cupVel = { x: 0, y: 0 }; this.fly = { x: L.x + 0.7, y: L.y + 0.7 };
     this.remember();
     this.hud.end(null);
     this.hud.update(this.sim, this.selected);
@@ -184,40 +193,30 @@ export class GameScene extends Phaser.Scene {
 
   select(k: SeedKind): void { if (this.sim.left[k] > 0) { this.selected = k; this.hud.update(this.sim, k); this.sound2.tap(); } }
 
-  // ---------------------------------------------------------------- the pull. dx, dy: finger travel as a share of a full pull, y up
+  // ---------------------------------------------------------------- aiming: the finger leads a firefly, the seed will fly through it
 
-  private get canAim(): boolean { return !this.sim.seed && !this.whip && (this.sim.phase === 'ready' || this.sim.phase === 'moving') && this.sim.left[this.selected] > 0; }
-  pullStart(): void { if (this.canAim) { this.pull = { x: 0, y: 0 }; this.queued = null; this.lastTick = 0; } }
-  pullMove(dx: number, dy: number): void {
-    if (!this.pull) return;
-    let x = dx, y = dy;
-    const len = Math.sqrt(x * x + y * y);
-    if (len > 1) { x /= len; y /= len; }
-    if (len > 0.02) { // keep the shot pointing into the garden
-      const a = clamp((Math.atan2(-y, -x) * 180) / Math.PI, -180, 180), k = a > 85 ? 85 : a < -35 ? (a < -125 ? 85 : -35) : a;
-      if (k !== a) { const m = Math.min(1, len), r = (k * Math.PI) / 180; x = -Math.cos(r) * m; y = -Math.sin(r) * m; }
-    }
-    this.pull = { x, y };
-    const tick = Math.floor(Math.min(1, len) * 12);
-    if (tick !== this.lastTick) { this.sound2.stretch(Math.min(1, len)); if (tick === 12) buzz(8); this.lastTick = tick; }
+  /** CSS pixels per metre of garden */
+  get pxPerMetre(): number { return (this.view.zoom * PX * this.game.canvas.clientWidth) / this.scale.width; }
+  private get canAim(): boolean { return !this.sim.seed && !this.breath && (this.sim.phase === 'ready' || this.sim.phase === 'moving') && this.sim.left[this.selected] > 0; }
+  aimStart(): void { if (this.canAim) { this.lead = { x: 0, y: 0 }; this.queued = null; this.lastTick = 0; } }
+  /** dx, dy: metres from the launcher, y up */
+  aimMove(dx: number, dy: number): void {
+    if (!this.lead) return;
+    this.lead = { x: dx, y: dy };
+    const power = shotThrough(this.selected, this.lead)?.power ?? 0, tick = Math.floor(power * 12);
+    if (tick !== this.lastTick) { if (tick > this.lastTick) this.sound2.inhale(power); if (tick === 12) buzz(8); this.lastTick = tick; }
   }
-  pullEnd(cancel = false): void {
-    const p = this.pull; this.pull = null;
-    if (!p || cancel) return;
-    const shot = this.shotOf(p);
+  aimEnd(cancel = false): void {
+    const p = this.lead; this.lead = null;
+    const shot = p && !cancel ? shotThrough(this.selected, p) : null;
     if (!shot) return;
-    this.oldPull = { ...p };
+    this.oldSpot = spotOf(shot);
     if (this.sim.phase === 'ready') this.fire(shot); else this.queued = shot;
-  }
-  private shotOf(p: { x: number; y: number }): Shot | null {
-    const power = Math.sqrt(p.x * p.x + p.y * p.y);
-    if (power < MIN_POWER) return null;
-    return quantise({ kind: this.selected, angle: (Math.atan2(-p.y, -p.x) * 180) / Math.PI, power });
   }
   private fire(shot: Shot): void {
     this.queued = null;
     if (!this.sim.canLaunch(shot.kind)) return;
-    this.whip = { t: 0, from: { ...this.cupPos }, shot };
+    this.breath = { t: 0, shot };
     this.sound2.launch(shot.power);
     if (!save.played) { save.played = true; store(); }
   }
@@ -262,17 +261,22 @@ export class GameScene extends Phaser.Scene {
 
   private moveCup(dt: number): void {
     const L = this.level.launcher;
-    if (this.pull) {
-      const k = Math.min(1, dt * 40); // close enough to the finger to feel direct, soft enough not to jitter
-      this.cupPos.x += (L.x + this.pull.x * PULL - this.cupPos.x) * k; this.cupPos.y += (L.y + this.pull.y * PULL - this.cupPos.y) * k;
+    const shot = this.breath?.shot ?? this.queued ?? (this.lead && shotThrough(this.selected, this.lead));
+    this.swell += ((shot && !this.breath ? shot.power : 0) - this.swell) * Math.min(1, dt * (this.breath ? 30 : 14));
+    // the firefly: with the finger while aiming, else idling beside the seed
+    const at = this.lead ? (shot ? spotOf(shot) : this.lead) : this.queued || this.breath || this.sim.seed ? this.oldSpot : null, q = Math.min(1, dt * (this.lead ? 45 : 7));
+    const fx = at ? L.x + at.x : L.x + 0.75 + Math.sin(this.clock * 1.3) * 0.16, fy = at ? L.y + at.y : L.y + 0.72 + Math.sin(this.clock * 2.1) * 0.12;
+    this.fly.x += (fx - this.fly.x) * q; this.fly.y += (fy - this.fly.y) * q;
+    if (shot) { // the stalk only leans towards the spot; nothing is drawn back
+      const a = (shot.angle * Math.PI) / 180, k = Math.min(1, dt * 18), lean = this.breath ? 0 : 0.3;
+      this.cupPos.x += (L.x + Math.cos(a) * lean - this.cupPos.x) * k; this.cupPos.y += (L.y + Math.sin(a) * lean * 0.6 - this.cupPos.y) * k;
       this.cupVel = { x: 0, y: 0 };
-    } else if (this.whip) {
-      const w = this.whip; w.t += dt;
-      const k = Math.min(1, w.t / WHIP), e = k * k;
-      this.cupPos = { x: w.from.x + (L.x - w.from.x) * e, y: w.from.y + (L.y - w.from.y) * e };
-      if (k >= 1) {
+    }
+    if (this.breath) {
+      const w = this.breath; w.t += dt;
+      if (w.t >= BREATH) {
         const v = launchVelocity(w.shot.angle, w.shot.power);
-        this.whip = null; this.cupVel = { x: v.x * 1.1, y: v.y * 1.1 };
+        this.breath = null; this.cupPos = { x: L.x, y: L.y }; this.cupVel = { x: -v.x * 0.35, y: -v.y * 0.35 }; // recoil
         this.remember();
         this.path = [{ x: L.x, y: L.y }];
         if (this.sim.launch(w.shot)) this.remember();
@@ -282,7 +286,7 @@ export class GameScene extends Phaser.Scene {
         this.hud.update(this.sim, this.selected); this.hud.fired();
         buzz(12);
       }
-    } else { // a springy stalk, wobbling to rest
+    } else if (!shot) { // a springy stalk, wobbling to rest
       const ax = (L.x - this.cupPos.x) * 420 - this.cupVel.x * 9, ay = (L.y - this.cupPos.y) * 420 - this.cupVel.y * 9;
       const h = Math.min(dt, 0.02);
       this.cupVel.x += ax * h; this.cupVel.y += ay * h; this.cupPos.x += this.cupVel.x * h; this.cupPos.y += this.cupVel.y * h;
@@ -422,7 +426,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawMachines(k: number): void {
-    const seed = this.sim.seed?.body.getPosition() ?? (this.pull || this.whip ? this.cupPos : null);
+    const seed = this.sim.seed?.body.getPosition() ?? (this.lead || this.breath ? this.fly : null);
     for (const m of this.sim.machines as Machine[]) {
       let img = this.sprites.get(m.id), f = this.faces.get(m.id);
       if (!m.alive) { if (img) { img.destroy(); this.sprites.delete(m.id); f?.pupil.destroy(); f?.lid.destroy(); f?.glow.destroy(); this.faces.delete(m.id); } continue; }
@@ -553,22 +557,26 @@ export class GameScene extends Phaser.Scene {
 
   private drawLauncher(k: number): void {
     const L = this.level.launcher, p = this.cupPos, g = this.stalk, bx = L.x, by = 1.42;
-    const dx = p.x - L.x, dy = p.y - L.y, st = Math.sqrt(dx * dx + dy * dy) / PULL;
+    const dx = p.x - L.x, shot = this.breath?.shot ?? this.queued ?? (this.lead && shotThrough(this.selected, this.lead));
     g.clear();
-    // stalk: a curve that bows away from the pull and thins as it stretches
-    const mx = (bx + p.x) / 2 + (dx ? -dx * 0.1 : 0), my = by + (p.y - by) * 0.5 + 0.7 + Math.max(0, -dy) * 0.45;
+    // stalk
+    const mx = (bx + p.x) / 2 + -dx * 0.3, my = by + (p.y - by) * 0.5 + 0.7;
     for (const [w, col, off] of [[0.34, 0x1a0d26, 0.11], [0.36, 0x1d5238, 0], [0.28, C.vineDark, 0], [0.2, C.vine, 0], [0.06, C.leaf, -0.03]] as const) {
-      g.lineStyle(w * (1 - 0.3 * Math.min(1, st)) * PX, col, off > 0 ? 0.22 : 1).beginPath();
+      g.lineStyle(w * PX, col, off > 0 ? 0.22 : 1).beginPath();
       for (let i = 0; i <= 16; i++) { const u = i / 16, q = 1 - u, x = q * q * bx + 2 * q * u * mx + u * u * p.x, y = q * q * by + 2 * q * u * my + u * u * (p.y - 0.4); const sx = (x + off) * PX, sy = -(y - (off > 0 ? off : 0)) * PX; if (i) g.lineTo(sx, sy); else g.moveTo(sx, sy); }
       g.strokePath();
     }
-    const aim = this.pull && st > 0.05 ? Math.atan2(-dy, -dx) : null;
+    if (this.breath) { // the breath on its way up
+      const u = clamp(this.breath.t / BREATH, 0, 1), q = 1 - u, x = q * q * bx + 2 * q * u * mx + u * u * p.x, y = q * q * by + 2 * q * u * my + u * u * (p.y - 0.4), r = (0.22 + 0.14 * this.breath.shot.power) * PX;
+      for (const [d, col] of [[4, 0x1d5238], [0, C.vine]] as const) g.fillStyle(col, 1).fillEllipse(x * PX, -y * PX, r * 2 + d, r * 2.3 + d);
+    }
+    const aim = shot ? (shot.angle * Math.PI) / 180 : null;
     this.cup.setPosition(p.x * PX, -p.y * PX).setRotation(aim === null ? clamp(this.cupVel.x * 0.02, -0.5, 0.5) : Math.PI / 2 - aim);
-    const squash = 1 - 0.1 * Math.min(1, st) + Math.sin(this.clock * 2) * 0.012;
-    this.bulb.setScale((PX / TEX) * (2 - squash), (PX / TEX) * squash);
-    const look = this.sim.seed ? this.pose(this.sim.seed.body, k) : aim !== null ? { x: L.x + Math.cos(aim) * 9, y: 1 + Math.sin(aim) * 9 } : { x: L.x + 9, y: 2 };
+    const idle = Math.sin(this.clock * 2) * 0.012, sx = 1 - idle + 0.3 * this.swell, sy = 1 + idle + 0.16 * this.swell; // cheeks full of air
+    this.bulb.setScale((PX / TEX) * sx, (PX / TEX) * sy);
+    const look = this.sim.seed ? this.pose(this.sim.seed.body, k) : aim !== null ? this.fly : { x: L.x + 9, y: 2 };
     const ld = Math.sqrt((look.x - L.x) ** 2 + (look.y - 0.6) ** 2) || 1;
-    this.eyes.forEach((e, i) => e.setPosition((L.x + (i ? 0.24 : -0.24) + ((look.x - L.x) / ld) * 0.05) * PX, -(0.52 + ((look.y - 0.6) / ld) * 0.06) * PX).setScale((PX / TEX) * 0.82));
+    this.eyes.forEach((e, i) => e.setPosition((L.x + (i ? 0.24 : -0.24) * sx + ((look.x - L.x) / ld) * 0.05) * PX, -(0.62 - 0.1 * sy + ((look.y - 0.6) / ld) * 0.06) * PX).setScale((PX / TEX) * 0.82));
 
     const s = this.sim.seed;
     if (s) {
@@ -576,14 +584,24 @@ export class GameScene extends Phaser.Scene {
       this.seedImg.setTexture('seed-' + s.kind).setVisible(true).setPosition(o.x * PX, -o.y * PX);
       this.seedImg.setRotation(str > 0.02 ? -Math.atan2(v.y, v.x) : -o.a).setScale((PX / TEX) * (1 + str), (PX / TEX) * (1 - str * 0.7));
     } else {
-      const kind = this.whip?.shot.kind ?? this.queued?.kind ?? this.selected, has = this.whip || (this.sim.left[kind] > 0 && this.sim.phase !== 'won' && this.sim.phase !== 'failed');
+      const kind = this.breath?.shot.kind ?? this.queued?.kind ?? this.selected, has = this.breath || (this.sim.left[kind] > 0 && this.sim.phase !== 'won' && this.sim.phase !== 'failed');
       this.seedImg.setTexture('seed-' + kind).setVisible(!!has).setPosition(p.x * PX, -(p.y + 0.02) * PX).setRotation(aim === null ? 0 : -aim).setScale(PX / TEX);
     }
 
-    // without words: a hand shows the pull until the first shot is ever made
-    const show = !save.played && this.level.id === '1-1' && !this.pull && !this.whip && this.sim.phase === 'ready' && this.idle > 0.7;
+    // without words: a hand leads the firefly out until the first shot is ever made
+    this.demo = null;
+    const show = !save.played && this.level.id === '1-1' && !this.lead && !this.breath && this.sim.phase === 'ready' && this.idle > 0.7;
     this.hand.setVisible(show);
-    if (show) { const u = (this.idle - 0.7) % 2.3, m = clamp((u - 0.35) / 0.85, 0, 1), e = m * m * (3 - 2 * m), up = u > 1.5; this.hand.setPosition((L.x - 1.9 * e) * PX, -(L.y - 1.1 * e) * PX).setAlpha(up ? clamp(1 - (u - 1.5) * 4, 0, 1) : clamp(u * 4, 0, 1)).setScale((PX / TEX) * (up ? 1.12 : 1)); if (m > 0 && !up) this.cupPos = { x: L.x - 1.9 * e, y: L.y - 1.1 * e }; }
+    if (show) {
+      const u = (this.idle - 0.7) % 2.9, m = clamp((u - 0.35) / 0.95, 0, 1), e = m * m * (3 - 2 * m), up = u > 2, q = { x: 0.75 + 1.95 * e, y: 0.72 - 0.82 * e };
+      if (!up) this.fly = { x: L.x + q.x, y: L.y + q.y };
+      if (m > 0 && !up) this.demo = shotThrough(this.selected, q);
+      this.hand.setPosition((L.x + q.x + 0.12) * PX, -(L.y + q.y - 0.16) * PX).setAlpha(up ? clamp(1 - (u - 2) * 4, 0, 1) : clamp(u * 4, 0, 1)).setScale((PX / TEX) * (up ? 1.12 : 1));
+    }
+    const on = this.sim.phase !== 'won' && this.sim.phase !== 'failed', f = this.fly, beat = 0.55 + 0.45 * Math.abs(Math.sin(this.clock * 38)), big = this.lead ? 1.5 : 1.15;
+    this.firefly.setVisible(on).setPosition(f.x * PX, -f.y * PX).setScale((PX / TEX) * big);
+    this.flyGlow.setVisible(on).setPosition(f.x * PX, -(f.y - 0.1) * PX).setScale((PX / 48) * (0.42 + 0.05 * Math.sin(this.clock * 6)) * big).setAlpha(0.9);
+    this.wings.forEach((w, i) => w.setVisible(on).setPosition(f.x * PX, -(f.y + 0.05) * PX).setRotation((i ? 0.75 : -0.75) * beat).setScale((PX / TEX) * big));
   }
 
   private drawTrails(): void {
@@ -592,20 +610,22 @@ export class GameScene extends Phaser.Scene {
     const live = this.sim.seed || (this.path.length > 1);
     if (this.oldPath.length && !this.sim.seed && !live) this.dots(g, this.oldPath, 0.85);
     this.dots(g, this.path, 0.95);
-    if (this.oldPull && !this.sim.seed) { // where the finger let go last time
-      const x = (L.x + this.oldPull.x * PULL) * PX, y = -(L.y + this.oldPull.y * PULL) * PX;
-      const on = this.pull ? 1 : 0.6, r = (SEED_R + 0.09) * PX;
+    if (this.oldSpot && !this.sim.seed) { // where the firefly was last time
+      const x = (L.x + this.oldSpot.x) * PX, y = -(L.y + this.oldSpot.y) * PX, on = this.lead ? 1 : 0.6, r = 0.3 * PX;
       g.lineStyle(8, C.dot, on * 0.75).strokeCircle(x, y, r); g.lineStyle(4, C.paper, on).strokeCircle(x, y, r);
     }
-    if (this.pull) {
-      const shot = this.shotOf(this.pull);
-      if (shot) { const v = launchVelocity(shot.angle, shot.power); this.aimDots(v); }
-    }
+    const shot = this.lead ? shotThrough(this.selected, this.lead) : this.demo;
+    if (shot) this.aimDots(launchVelocity(shot.angle, shot.power));
   }
-  /** Where this shot is heading: black with a white rim, so it reads on a pale morning and on a dark night alike. */
+  /** The way to the firefly: black with a white rim, so it reads on a pale morning and on a dark night alike. */
   private aimDots(v: { x: number; y: number }): void {
     const L = this.level.launcher, g = this.aimG, at: [number, number, number][] = [];
-    for (let i = 1; i <= 11; i++) { const t = i * 0.055; at.push([(L.x + v.x * t) * PX, -(L.y + v.y * t - 0.5 * GRAVITY * t * t) * PX, (0.17 - i * 0.007) * PX]); }
+    const wall = (x: number, y: number) => (this.level.terrain ?? []).some((t) => Math.abs(x - t.x) < t.w / 2 + 0.25 && Math.abs(y - t.y) < t.h / 2 + 0.25);
+    for (let i = 1; i <= 40; i++) { // it stops at soil and glass: no promise of a way through
+      const t = (i * LEAD) / 44, x = L.x + v.x * t, y = L.y + v.y * t - 0.5 * GRAVITY * t * t;
+      if (wall(x, y)) break;
+      if (i % 4 === 0) at.push([x * PX, -y * PX, (0.17 - i * 0.00175) * PX]);
+    }
     for (const [x, y, r] of at) g.fillStyle(0xffffff, 1).fillCircle(x, y, r + 0.055 * PX);
     for (const [x, y, r] of at) g.fillStyle(C.dot, 1).fillCircle(x, y, r);
   }

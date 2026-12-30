@@ -1,14 +1,14 @@
 PASS  a new player lands in level 1 with the picture hint
-PASS  a returning player opens on the map (level 8 next)
 PASS  a returning player opens on the map (level 5 next)
+PASS  a returning player opens on the map (level 8 next)
 PASS  a locked level stays locked
 PASS  level 1-1: won by touch in 2 shots, garden 100% in bloom, same outcome as the no-screen run
 PASS  same drag twice gives the same result: ec47b497 / ec47b497
-PASS  retry to playable: 134 ms (limit 500)
+PASS  retry to playable: 129 ms (limit 500)
 PASS  level 1-5: won by touch in 3 shots, garden 100% in bloom, same outcome as the no-screen run
 PASS  level 1-2: won by touch in 2 shots, garden 100% in bloom, same outcome as the no-screen run
 PASS  level 1-8: won by touch in 4 shots, garden 100% in bloom, same outcome as the no-screen run
-PASS  music and every sound produce a signal without clipping: music 0.17, bamboo 0.38, bamboo snaps 0.43, clay 0.32, scrap 0.46, scrap falls apart 0.64, machine freed 0.32, splash 0.47, petal 0.19, bounce 0.50, vine 0.25, mushroom 0.27, root 0.42
+PASS  music and every sound produce a signal without clipping: music 0.12, bamboo 0.36, bamboo snaps 0.36, clay 0.28, scrap 0.44, scrap falls apart 0.62, machine freed 0.32, splash 0.42, petal 0.19, bounce 0.50, vine 0.25, mushroom 0.27, root 0.44
 PASS  no errors or warnings: upright 390x760 phone
 PASS  level 1-6: won by touch in 2 shots, garden 100% in bloom, same outcome as the no-screen run
 PASS  buttons do not overlap on a small 640x320 phone (211 px apart)

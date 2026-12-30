@@ -8,6 +8,8 @@ One-finger physics puzzle. Seeds break nothing. Where one lands, a plant grows a
 - A machine is freed when a seed touches it; the measure of success is how much of the garden is in bloom. Unused seeds are sown at the end.
 - Blocks: bamboo (light, snaps), clay pots (shatter when dropped), scrap iron (heavy, only roots move it). Soil and the old glasshouse frame never break.
 
+Aiming: no pulling back. The finger leads a firefly, and the seed passes through it 0.6 s after launch (`src/game/aim.ts`). Bringing it back to the plant cancels.
+
 Commands:
 
 - `npm install`, then `npm run dev` to play on this network, `npm run build` for one self-contained `dist/index.html`

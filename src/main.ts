@@ -107,7 +107,8 @@ game.events.once(Phaser.Core.Events.READY, fit);
 scene.booted = () => { if (LEVELS.some((_, i) => best(i))) openMap(); else openLevel(0); }; // a new player lands straight in the first level
 window.addEventListener('resize', fit);
 
-// ---- one finger, anywhere on the screen
+// ---- one finger, anywhere on the screen: the firefly moves twice as far as the thumb, so nothing important is ever covered
+const TRAVEL = 2;
 let finger: number | null = null, x0 = 0, y0 = 0;
 const local = (e: PointerEvent) => (turned ? { x: e.clientY, y: window.innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
 stage.addEventListener('pointerdown', (e) => {
@@ -116,14 +117,14 @@ stage.addEventListener('pointerdown', (e) => {
   if (!$('end').hidden) { if ($('end').classList.contains('lost')) again(); return; }
   finger = e.pointerId; ({ x: x0, y: y0 } = local(e));
   try { stage.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
-  scene.pullStart();
+  scene.aimStart();
 });
 stage.addEventListener('pointermove', (e) => {
   if (e.pointerId !== finger) return;
-  const p = local(e), full = Math.min(150, Math.max(90, W * 0.16));
-  scene.pullMove((p.x - x0) / full, -(p.y - y0) / full);
+  const p = local(e), k = TRAVEL / scene.pxPerMetre;
+  scene.aimMove((p.x - x0) * k, -(p.y - y0) * k);
 });
-const up = (cancel: boolean) => (e: PointerEvent) => { if (e.pointerId === finger) { finger = null; scene.pullEnd(cancel); } };
+const up = (cancel: boolean) => (e: PointerEvent) => { if (e.pointerId === finger) { finger = null; scene.aimEnd(cancel); } };
 stage.addEventListener('pointerup', up(false));
 stage.addEventListener('pointercancel', up(true));
 stage.addEventListener('pointerup', () => sound.unlock()); // iOS counts the release as the gesture

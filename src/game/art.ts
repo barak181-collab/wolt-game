@@ -160,6 +160,14 @@ export function bakeAll(tx: Phaser.Textures.TextureManager): void {
   bake(tx, 'ring', 1, 1, 96, (c) => { c.strokeStyle = '#fff'; c.lineWidth = 0.07; c.beginPath(); c.arc(0.5, 0.5, 0.45, 0, 7); c.stroke(); });
   bake(tx, 'glow', 2, 2, 48, (c) => { const g = c.createRadialGradient(1, 1, 0, 1, 1, 1); g.addColorStop(0, '#ffe9b0'); g.addColorStop(0.3, '#ffd27a88'); g.addColorStop(1, '#ffb45000'); c.fillStyle = g; c.fillRect(0, 0, 2, 2); });
   bake(tx, 'floor-shade', 2, 0.5, 48, (c) => { c.scale(1, 0.25); const g = c.createRadialGradient(1, 1, 0, 1, 1, 1); g.addColorStop(0, '#140a1ccc'); g.addColorStop(0.5, '#140a1c77'); g.addColorStop(1, '#140a1c00'); c.fillStyle = g; c.fillRect(0, 0, 2, 2); });
+  bake(tx, 'firefly', 0.5, 0.6, TEX, (c) => { // dark body, lit tail: reads on a pale sky and at night
+    c.fillStyle = '#fff6e6'; c.beginPath(); c.ellipse(0.25, 0.32, 0.17, 0.25, 0, 0, 7); c.fill();
+    c.fillStyle = '#2a1b35'; c.beginPath(); c.ellipse(0.25, 0.32, 0.135, 0.215, 0, 0, 7); c.fill();
+    const g = c.createRadialGradient(0.25, 0.42, 0, 0.25, 0.42, 0.14); g.addColorStop(0, '#fffbd0'); g.addColorStop(1, '#ffc933'); c.fillStyle = g; c.beginPath(); c.ellipse(0.25, 0.4, 0.105, 0.115, 0, 0, 7); c.fill();
+    c.fillStyle = '#fff'; for (const x of [0.2, 0.3]) { c.beginPath(); c.arc(x, 0.2, 0.034, 0, 7); c.fill(); }
+    c.strokeStyle = '#2a1b35'; c.lineWidth = 0.025; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(0.25 + s * 0.04, 0.12); c.quadraticCurveTo(0.25 + s * 0.07, 0.04, 0.25 + s * 0.14, 0.04); c.stroke(); }
+  });
+  bake(tx, 'wing', 0.26, 0.4, TEX, (c) => { c.fillStyle = '#ffffffdd'; c.strokeStyle = '#2a1b35aa'; c.lineWidth = 0.02; c.beginPath(); c.moveTo(0.13, 0.39); c.bezierCurveTo(-0.08, 0.2, 0.02, 0.02, 0.13, 0.02); c.bezierCurveTo(0.24, 0.02, 0.34, 0.2, 0.13, 0.39); c.fill(); c.stroke(); });
   bake(tx, 'hand', 1.4, 1.6, TEX, (c) => {
     c.lineJoin = 'round'; c.fillStyle = '#fff6e6'; c.strokeStyle = '#3a2440'; c.lineWidth = 0.07;
     c.beginPath(); c.moveTo(0.28, 0.26); c.quadraticCurveTo(0.36, 0.04, 0.54, 0.22); c.lineTo(0.72, 0.72); c.quadraticCurveTo(0.86, 0.6, 0.93, 0.78); c.quadraticCurveTo(1.06, 0.7, 1.12, 0.88); c.quadraticCurveTo(1.28, 0.84, 1.3, 1.06); c.quadraticCurveTo(1.34, 1.5, 0.9, 1.54); c.quadraticCurveTo(0.6, 1.54, 0.44, 1.2); c.lineTo(0.2, 0.98); c.quadraticCurveTo(0.2, 0.78, 0.5, 0.88); c.closePath(); c.fill(); c.stroke();

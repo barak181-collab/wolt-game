@@ -22,14 +22,15 @@ async function open(w, h, saved) {
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const st = () => page.evaluate(() => { const s = window.__game.scene.sim; return { id: s.level.id, phase: s.phase, shots: s.shotsUsed, bloom: s.bloom, hash: s.hash() }; });
-  const full = Math.min(150, Math.max(90, Math.max(w, h) * 0.16)), turned = h > w;
-  const drag = async (angle, power, hold) => { // exactly as a thumb would: degrees, 0..1
-    const a = angle * Math.PI / 180, dx = -Math.cos(a) * power * full, dy = Math.sin(a) * power * full, X = w / 2, Y = h / 2;
-    const p = (k) => turned ? [X - dy * k, Y + dx * k] : [X + dx * k, Y + dy * k];
+  const turned = h > w;
+  const drag = async (angle, power, hold) => { // exactly as a thumb would: lead the firefly to the spot this shot passes after 0.6 s. The thumb travels half as far as the firefly.
+    const m = await page.evaluate(() => window.__game.scene.pxPerMetre), a = angle * Math.PI / 180, v = 16.5 * power, dx = v * Math.cos(a) * 0.6 * m / 2, dy = -(v * Math.sin(a) * 0.6 - 7 * 0.36) * m / 2, X = w / 2, Y = h / 2;
+    const p = (k) => turned ? [X - dy * k, Y + dx * k] : [X + dx * k, Y + dy * k], [ex, ey] = p(1);
+    if (ex < 0 || ey < 0 || ex > w || ey > h) say(false, `the thumb runs off the screen for ${angle} degrees at ${power}`);
     await touch('touchStart', X, Y); for (let i = 1; i <= 6; i++) { await touch('touchMove', ...p(i / 6)); await page.waitForTimeout(16); }
     if (hold) await hold(); await touch('touchEnd');
   };
-  const rest = async (n) => { await page.waitForFunction((n) => { const g = window.__game.scene; return !g.whip && g.sim.shotsUsed === n && g.sim.phase !== 'moving'; }, n, { timeout: 60000 }); };
+  const rest = async (n) => { await page.waitForFunction((n) => { const g = window.__game.scene; return !g.breath && g.sim.shotsUsed === n && g.sim.phase !== 'moving'; }, n, { timeout: 60000 }); };
   const shot = (n) => page.screenshot({ path: `reports/${n}.png` });
   const tap = async (sel) => { const q = await page.locator(sel).boundingBox(); await page.touchscreen.tap(q.x + q.width / 2, q.y + q.height / 2); }; // whatever is really on top there gets the touch
   const play = async (id, pics) => {
@@ -101,7 +102,7 @@ await Promise.all([...(only ? [] : [run(0, 4), run(4, 7), run(7, 10)]), (async (
     await g.tap('#nodes [data-i="9"]'); await g.page.waitForTimeout(500);
     const gap = await g.page.evaluate(() => document.getElementById('right').getBoundingClientRect().left - document.getElementById('tray').getBoundingClientRect().right);
     say(gap > 0, `buttons do not overlap on a small 640x320 phone (${gap.toFixed(0)} px apart)`); await g.shot('small-phone');
-    for (let i = 1; i <= 11; i++) { await g.drag(84, 0.25); await g.rest(i); }
+    for (let i = 1; i <= 11; i++) { await g.drag(84, 0.4); await g.rest(i); }
     await g.page.waitForSelector('#end.lost:not([hidden])', { timeout: 9000 }); say(!(await g.page.locator('#next').isVisible()), 'running out of seeds offers retry, not next'); await g.shot('lost');
     clean(g, 'small phone'); await g.ctx.close();
   }

@@ -102,12 +102,13 @@ export class Sound {
     return true;
   }
 
-  stretch(power: number): void { if (this.ready('stretch', 0.03)) { this.osc('triangle', 130 + power * 260, 110 + power * 230, 0.06, 0.1); this.hiss('bandpass', 700 + power * 900, 500, 5, 0.03, 0.06); } }
+  /** cheeks filling: a soft breath in, higher as it gets fuller */
+  inhale(power: number): void { if (this.ready('inhale', 0.04)) { this.hiss('bandpass', 500 + power * 900, 800 + power * 1300, 2.2, 0.09, 0.12 + 0.1 * power); this.osc('sine', 210 + power * 260, 230 + power * 290, 0.07, 0.07); } }
+  /** phoo! and a hollow pop as the seed leaves the stalk */
   launch(power: number): void {
     if (!this.ready('launch', 0.05)) return;
-    this.osc('triangle', 260 + power * 240, 70, 0.2, 0.5);
-    this.osc('sine', 95, 45, 0.16, 0.5 * power);
-    this.hiss('bandpass', 500 + power * 700, 3200, 1.2, 0.26, 0.32 * power);
+    this.hiss('bandpass', 1500 + power * 900, 500, 0.9, 0.24, 0.35 + 0.3 * power);
+    this.osc('sine', 190, 620 + power * 260, 0.07, 0.45, 0.07); this.osc('triangle', 95, 60, 0.12, 0.35 * power, 0.07);
   }
   hit(mat: Mat, force: number): void {
     if (!this.ready('hit' + mat, 0.045)) return;
