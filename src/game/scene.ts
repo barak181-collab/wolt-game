@@ -1,10 +1,14 @@
 import '../sim/detmath';
 import Phaser from 'phaser';
-import { BLOOM, DT, MUSHROOM, ROOT, Sim, clamp, launchVelocity, GRAVITY } from '../sim/sim';
+import { BLOOM, DT, MUSHROOM, ROOT, SEED_R, Sim, clamp, launchVelocity, GRAVITY } from '../sim/sim';
 import type { Machine, Plant } from '../sim/sim';
 import { KINDS } from '../sim/types';
 import type { LevelDef, SeedKind, Shot, SimEvent, Theme } from '../sim/types';
+import { Vec2 } from 'planck';
 import type { Body } from 'planck';
+import { solve } from './solver';
+import type { Hint } from './solver';
+import { say, tell } from './text';
 import { C, PX, TEX, THEMES, bakeAll, bakeBackdrop, blockTexture, frameTexture, pondTexture, terrainTexture } from './art';
 import type { Sound } from './audio';
 import { save, store } from '../save';
@@ -16,7 +20,7 @@ const GROUND_SHOWN = 1.35; // metres of soil under the grass
 type Img = Phaser.GameObjects.Image;
 interface Pose { x: number; y: number; a: number }
 interface Bit { img: Img; x: number; y: number; vx: number; vy: number; va: number; life: number; max: number; g: number; grow: number; s: number; drag: number }
-export interface Hud { update(sim: Sim, sel: SeedKind): void; end(bloom: number | null): void; fired(): void; /** how much of the garden is showing flowers, 0 to 100 */ bloom(pct: number): void }
+export interface Hud { update(sim: Sim, sel: SeedKind): void; end(bloom: number | null): void; /** a line of help, and a smaller one under it; stuck: point at the retry button */ say(text: string | null, more: string | null, stuck: boolean, picture?: SeedKind): void; /** how much of the garden is showing flowers, 0 to 100 */ bloom(pct: number): void }
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const buzz = (ms: number) => { try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
@@ -77,6 +81,7 @@ export class GameScene extends Phaser.Scene {
   private swell = 0;
   private demo: Shot | null = null;
   private queued: Shot | null = null;
+  private snapped = false;
   private lastTick = 0;
   private path: { x: number; y: number }[] = [];
   private oldPath: { x: number; y: number }[] = [];
@@ -177,7 +182,7 @@ export class GameScene extends Phaser.Scene {
     for (const b of this.bits) this.recycle(b);
     this.sprites.clear(); this.faces.clear(); this.plantViews.clear(); this.prev.clear(); this.bits = [];
     if (this.path.length) { this.oldPath = this.path; this.path = []; }
-    this.lead = null; this.breath = null; this.queued = null; this.swell = 0;
+    this.lead = null; this.breath = null; this.queued = null; this.swell = 0; this.fired = []; this.clearGuide();
     this.acc = this.freeze = this.slowT = this.trauma = this.push = 0; this.slowTo = 1; this.endIn = -1; this.idle = 0;
     this.settle = 0;
     for (const b of this.beds) { b.at = -1; b.shown = false; for (const i of b.imgs) i.setVisible(false); }
@@ -203,6 +208,10 @@ export class GameScene extends Phaser.Scene {
   aimMove(dx: number, dy: number): void {
     if (!this.lead) return;
     this.lead = { x: dx, y: dy };
+    if (this.exact && this.guide?.step.shot.kind === this.selected) { // close enough to the yellow ring is exactly on it
+      const w = spotOf(this.guide.step.shot), on = Math.hypot(w.x - dx, w.y - dy) < 0.55;
+      if (on) this.lead = w; if (on && !this.snapped) { buzz(10); this.sound2.tap(); } this.snapped = on;
+    }
     const power = shotThrough(this.selected, this.lead)?.power ?? 0, tick = Math.floor(power * 12);
     if (tick !== this.lastTick) { if (tick > this.lastTick) this.sound2.inhale(power); if (tick === 12) buzz(8); this.lastTick = tick; }
   }
@@ -234,7 +243,7 @@ export class GameScene extends Phaser.Scene {
     else { this.slowTo = Math.min(1, this.slowTo + real * 5); scale = this.slowTo; }
     if (this.freeze > 0) { this.freeze -= real; scale = 0; }
 
-    this.moveCup(real);
+    this.moveCup(real); this.help(real);
     // once the action is over, hurry the last wobbles along
     this.settle = this.sim.phase === 'moving' && !this.sim.seed ? this.settle + real : 0;
     if (this.settle > 3 && scale === 1) scale = 1.7;
@@ -279,11 +288,12 @@ export class GameScene extends Phaser.Scene {
         this.breath = null; this.cupPos = { x: L.x, y: L.y }; this.cupVel = { x: -v.x * 0.35, y: -v.y * 0.35 }; // recoil
         this.remember();
         this.path = [{ x: L.x, y: L.y }];
-        if (this.sim.launch(w.shot)) this.remember();
+        if (this.sim.launch(w.shot)) { this.remember(); this.fired.push(w.shot); }
+        this.clearGuide();
         this.acc = 0;
         const other = KINDS.find((q) => this.sim.left[q] > 0);
         if (this.sim.left[this.selected] === 0 && other) this.selected = other;
-        this.hud.update(this.sim, this.selected); this.hud.fired();
+        this.hud.update(this.sim, this.selected);
         buzz(12);
       }
     } else if (!shot) { // a springy stalk, wobbling to rest
@@ -588,12 +598,12 @@ export class GameScene extends Phaser.Scene {
       this.seedImg.setTexture('seed-' + kind).setVisible(!!has).setPosition(p.x * PX, -(p.y + 0.02) * PX).setRotation(aim === null ? 0 : -aim).setScale(PX / TEX);
     }
 
-    // without words: a hand leads the firefly out until the first shot is ever made
+    // a hand shows how to lead the firefly into the ring
     this.demo = null;
-    const show = !save.played && this.level.id === '1-1' && !this.lead && !this.breath && this.sim.phase === 'ready' && this.idle > 0.7;
+    const show = this.exact && !!this.guide && !this.lead && !this.breath && this.sim.phase === 'ready' && this.idle > 0.7, end = show ? spotOf(this.guide!.step.shot) : { x: 0, y: 0 };
     this.hand.setVisible(show);
     if (show) {
-      const u = (this.idle - 0.7) % 2.9, m = clamp((u - 0.35) / 0.95, 0, 1), e = m * m * (3 - 2 * m), up = u > 2, q = { x: 0.75 + 1.95 * e, y: 0.72 - 0.82 * e };
+      const u = (this.idle - 0.7) % 2.9, m = clamp((u - 0.35) / 0.95, 0, 1), e = m * m * (3 - 2 * m), up = u > 2, q = { x: 0.75 + (end.x - 0.75) * e, y: 0.72 + (end.y - 0.72) * e };
       if (!up) this.fly = { x: L.x + q.x, y: L.y + q.y };
       if (m > 0 && !up) this.demo = shotThrough(this.selected, q);
       this.hand.setPosition((L.x + q.x + 0.12) * PX, -(L.y + q.y - 0.16) * PX).setAlpha(up ? clamp(1 - (u - 2) * 4, 0, 1) : clamp(u * 4, 0, 1)).setScale((PX / TEX) * (up ? 1.12 : 1));
@@ -614,21 +624,106 @@ export class GameScene extends Phaser.Scene {
       const x = (L.x + this.oldSpot.x) * PX, y = -(L.y + this.oldSpot.y) * PX, on = this.lead ? 1 : 0.6, r = 0.3 * PX;
       g.lineStyle(8, C.dot, on * 0.75).strokeCircle(x, y, r); g.lineStyle(4, C.paper, on).strokeCircle(x, y, r);
     }
+    this.drawGuide();
     const shot = this.lead ? shotThrough(this.selected, this.lead) : this.demo;
     if (shot) this.aimDots(launchVelocity(shot.angle, shot.power));
   }
-  /** The way to the firefly: black with a white rim, so it reads on a pale morning and on a dark night alike. */
+  /** The way the seed will fly, up to the first thing it touches. Black with a white rim, so it reads on a pale morning and on a dark night alike. */
   private aimDots(v: { x: number; y: number }): void {
-    const L = this.level.launcher, g = this.aimG, at: [number, number, number][] = [];
-    const wall = (x: number, y: number) => (this.level.terrain ?? []).some((t) => Math.abs(x - t.x) < t.w / 2 + 0.25 && Math.abs(y - t.y) < t.h / 2 + 0.25);
-    for (let i = 1; i <= 40; i++) { // it stops at soil and glass: no promise of a way through
-      const t = (i * LEAD) / 44, x = L.x + v.x * t, y = L.y + v.y * t - 0.5 * GRAVITY * t * t;
-      if (wall(x, y)) break;
-      if (i % 4 === 0) at.push([x * PX, -y * PX, (0.17 - i * 0.00175) * PX]);
+    const L = this.level.launcher, g = this.aimG, at: [number, number, number][] = [], T = LEAD / 11, r = SEED_R * 0.95;
+    let px = L.x, py = L.y, hit = false;
+    for (let i = 1; i <= 46 && !hit; i++) {
+      const t = i * T, x = L.x + v.x * t, y = L.y + v.y * t - 0.5 * GRAVITY * t * t, d = Math.hypot(x - px, y - py) || 1, nx = (-(y - py) / d) * r, ny = ((x - px) / d) * r, fx = ((x - px) / d) * r, fy = ((y - py) / d) * r;
+      for (const s of [-0.8, 0, 0.8]) this.sim.world.rayCast(new Vec2(px + nx * s, py + ny * s), new Vec2(x + nx * s + fx, y + ny * s + fy), (f) => { if (f.getFilterCategoryBits() === 2) return -1; hit = true; return 0; });
+      if (y < -0.2) hit = true;
+      if (!hit && i !== 11) at.push([x * PX, -y * PX, (i < 11 ? 0.17 - i * 0.007 : 0.075) * PX]);
+      px = x; py = y;
     }
-    for (const [x, y, r] of at) g.fillStyle(0xffffff, 1).fillCircle(x, y, r + 0.055 * PX);
-    for (const [x, y, r] of at) g.fillStyle(C.dot, 1).fillCircle(x, y, r);
+    for (const [x, y, q] of at) g.fillStyle(0xffffff, 1).fillCircle(x, y, q + 0.055 * PX);
+    for (const [x, y, q] of at) g.fillStyle(C.dot, 1).fillCircle(x, y, q);
   }
+
+  // ---------------------------------------------------------------- help
+
+  /** An arrow that bobs above a point. */
+  private arrow(x: number, y: number): void {
+    const g = this.aimG, b = y + 0.25 + 0.14 * Math.sin(this.clock * 5), p = (dx: number, dy: number) => new Phaser.Math.Vector2((x + dx) * PX, -(b + dy) * PX);
+    const pts = [p(0, 0), p(-0.34, 0.38), p(-0.13, 0.38), p(-0.13, 0.85), p(0.13, 0.85), p(0.13, 0.38), p(0.34, 0.38)];
+    g.lineStyle(9, C.dot, 1).strokePoints(pts, true, true); g.fillStyle(0xffcf5c, 1).fillPoints(pts, true);
+  }
+  private halo(x: number, y: number, r: number, dash = false): void {
+    const g = this.aimG;
+    for (const [w, c] of [[10, C.dot], [5, 0xffcf5c]] as const) {
+      g.lineStyle(w, c, 1);
+      if (!dash) g.strokeCircle(x * PX, -y * PX, r * PX);
+      else for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + this.clock * 0.3; g.beginPath(); g.arc(x * PX, -y * PX, r * PX, a, a + 0.2); g.strokePath(); }
+    }
+  }
+  private drawGuide(): void {
+    if (this.sim.phase !== 'ready' || this.breath) return;
+    const h = this.guide, L = this.level.launcher;
+    // what this is all about: the machines
+    if (h ? h.step.goal : !this.sim.shotsUsed && !this.lead) for (const m of this.sim.machines) if (m.alive) { const p = m.body.getPosition(); if (!h || Math.hypot(p.x - h.step.goal!.x, p.y - h.step.goal!.y) < 1.5) this.arrow(p.x, p.y + 0.75); }
+    if (!h) return;
+    const p = h.step.goal ? null : h.step.plant;
+    if (p) {
+      if (p.kind === 'vine') { // where the bridge will be
+        const g = this.aimG; for (const [w, c] of [[0.3, C.dot], [0.18, C.leaf]] as const) for (let u = 0; u < p.length; u += 0.55) g.lineStyle(w * PX, c, 0.9).lineBetween((p.x + u) * PX, -(p.y + 0.02) * PX, (p.x + Math.min(u + 0.33, p.length)) * PX, -(p.y + 0.02) * PX);
+      } else if (p.kind === 'root') this.halo(p.x, p.y + 0.2, ROOT.reach, true);
+      else { const g = this.aimG; for (const [d, c] of [[0.07, C.dot], [0, 0xff7f9c]] as const) g.fillStyle(c, 0.8).fillEllipse(p.x * PX, -(p.y + 0.62) * PX, (2.3 + d * 2) * PX, (0.62 + d * 2) * PX); }
+      this.arrow(p.x, p.y + (p.kind === 'mushroom' ? 1 : 0.35));
+    }
+    if (this.exact) { const w = spotOf(h.step.shot); this.halo(L.x + w.x, L.y + w.y, 0.52 + 0.06 * Math.sin(this.clock * 6)); }
+  }
+
+  /** Everything the player has fired since the level began: the hint is worked out from there. */
+  private fired: Shot[] = [];
+  plan: Shot[] = [];
+  /** the hint on show, and whether it gives the exact spot */
+  guide: Hint | null = null;
+  exact = false;
+  /** explain each step without being asked: 0 no, 1 what to do, 2 also exactly where */
+  coach: 0 | 1 | 2 = 0;
+  private search: { run: Generator<null, Hint | null>; t: number; asked: boolean; exact: boolean } | null = null;
+  private searched = false;
+  private wanted = false;
+
+  /** The bulb: first what to do next, then exactly where. */
+  askHint(): void {
+    if (this.sim.phase === 'won' || this.sim.phase === 'failed') return;
+    if (this.guide) { this.exact = true; this.showGuide(); return; }
+    if (this.search) { this.search.asked = true; return; }
+    this.wanted = true;
+  }
+  private startSearch(asked: boolean, exact: boolean): void {
+    this.searched = true; this.wanted = false;
+    this.search = { run: solve(this.level, [...this.fired], this.plan), t: 0, asked, exact };
+  }
+  private showGuide(): void {
+    const h = this.guide!;
+    if (this.selected !== h.step.shot.kind) { this.selected = h.step.shot.kind; this.hud.update(this.sim, this.selected); }
+    this.hud.say(tell(h.step), this.exact ? say('exact') : say('more'), false, h.step.goal ? undefined : h.step.plant?.kind);
+  }
+  private clearGuide(): void { this.guide = null; this.exact = false; this.search = null; this.searched = false; this.wanted = false; this.hud.say(null, null, false); }
+  private help(dt: number): void {
+    if (this.sim.phase !== 'ready' || this.breath) return;
+    if (!this.guide && !this.search) {
+      if (this.wanted) this.startSearch(true, false);
+      else if (this.coach && !this.searched && this.idle > 0.5) this.startSearch(false, this.coach === 2);
+    }
+    const s = this.search; if (!s) return;
+    s.t += dt;
+    if (s.asked && s.t > 0.25) this.hud.say(say('think'), null, false);
+    for (const t0 = performance.now(); performance.now() - t0 < 8;) {
+      const r = s.run.next();
+      if (!r.done && s.t < 4) continue;
+      this.search = null;
+      if (r.done && r.value) { this.guide = r.value; this.exact = s.exact; this.showGuide(); }
+      else if (s.asked || this.coach === 2) this.hud.say(say('stuck'), null, true);
+      break;
+    }
+  }
+
   private dots(g: Phaser.GameObjects.Graphics, path: { x: number; y: number }[], alpha: number): void {
     path.forEach((p, i) => { const r = (i % 2 ? 0.075 : 0.105) * PX; g.fillStyle(C.ink, alpha * 0.8).fillCircle(p.x * PX, -p.y * PX, r + 3); g.fillStyle(C.paper, alpha).fillCircle(p.x * PX, -p.y * PX, r); });
   }

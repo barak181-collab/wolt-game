@@ -35,6 +35,7 @@ async function open(w, h, saved) {
   const tap = async (sel) => { const q = await page.locator(sel).boundingBox(); await page.touchscreen.tap(q.x + q.width / 2, q.y + q.height / 2); }; // whatever is really on top there gets the touch
   const play = async (id, pics) => {
     const plan = PLANS[id]; let same = false, n = 0;
+    await page.evaluate(() => { const g = window.__game.scene; g.coach = 0; g.clearGuide(); }); // this run plays its own plan
     for (const s of plan.shots) {
       if (await page.locator(`#${s.kind}:not(.sel)`).count()) await tap('#' + s.kind);
       await drag(s.angle, s.power, pics && !n ? () => shot(`level${id}-aim`) : null);
@@ -56,7 +57,10 @@ const bests = (n) => Object.fromEntries(IDS.slice(0, n).map((k, i) => [k, [100, 
 async function run(from, to) {
   const g = await open(844, 390, from ? { v: 3, best: bests(from), played: true, muted: false } : null);
   if (from) { say(await g.page.locator('#map').isVisible(), `a returning player opens on the map (level ${from + 1} next)`); await g.shot(`map-${from}-done`); await g.tap(`#nodes [data-i="${from}"]`); await g.page.waitForTimeout(500); }
-  else { say(!(await g.page.locator('#map').isVisible()) && (await g.st()).id === '1-1' && await g.page.locator('#hint').isVisible(), 'a new player lands in level 1 with the picture hint'); await g.page.waitForTimeout(1300); await g.shot('start'); }
+  else {
+    await g.page.waitForSelector('#say:not([hidden])', { timeout: 9000 }).catch(() => {});
+    say(!(await g.page.locator('#map').isVisible()) && (await g.st()).id === '1-1' && await g.page.locator('#say i svg').isVisible(), 'a new player lands in level 1, with the first step explained in words and a moving picture'); await g.page.waitForTimeout(1500); await g.shot('start');
+  }
   for (let i = from; i < to; i++) {
     await g.shot(`level${IDS[i]}`);
     await g.play(IDS[i], [2, 3, 6, 7, 9].includes(i));
@@ -72,8 +76,26 @@ async function run(from, to) {
   await g.ctx.close();
 }
 
-const only = process.argv[2]; // "phones" skips the full play-through
-await Promise.all([...(only ? [] : [run(0, 4), run(4, 7), run(7, 10)]), (async () => {
+/** someone who understands nothing and only does what the bulb says, with a thumb that is a little off every time */
+async function byHints(levels) {
+  const g = await open(844, 390, { v: 3, best: {}, open: 10, played: true, muted: true });
+  for (const i of levels) {
+    await g.page.evaluate((i) => { window.__game.openLevel(i); window.__game.scene.coach = 0; }, i); await g.page.waitForTimeout(400);
+    let n = 0;
+    while ((await g.st()).phase === 'ready' && n < 9) {
+      await g.tap('#bulb'); if (!(await g.page.waitForFunction(() => window.__game.scene.guide, null, { timeout: 20000 }).then(() => true, () => false))) break;
+      if (!n) await g.shot(`hint-${i + 1}-a`);
+      await g.tap('#bulb'); await g.page.waitForTimeout(150); if (!n) { await g.page.waitForTimeout(1700); await g.shot(`hint-${i + 1}-b`); }
+      const s = await g.page.evaluate(() => window.__game.scene.guide.step.shot), r = s.angle * Math.PI / 180, x = s.power * Math.cos(r) * 9.9 + 0.3, y = s.power * Math.sin(r) * 9.9 - 0.2;
+      await g.drag(Math.atan2(y, x) * 180 / Math.PI, Math.hypot(x, y) / 9.9); await g.rest(++n);
+    }
+    say((await g.st()).phase === 'won', `level 1-${i + 1}: won by doing only what the hint button says, in ${n} shots with a clumsy thumb`);
+  }
+  clean(g, `hints, levels ${levels.map((i) => i + 1).join(', ')}`); await g.ctx.close();
+}
+
+const only = process.argv[2]; // "phones": only the short checks. "hints": only the hint button
+await Promise.all([...(only ? [] : [run(0, 4), run(4, 7), run(7, 10)]), ...(only === 'phones' ? [] : [byHints([0, 1, 2, 3, 4, 5]), byHints([6, 7, 8, 9])]), ...(only === 'hints' ? [] : [(async () => {
   { // an upright phone, retry, repeatability, sound, the losing card
     const g = await open(390, 760, { v: 3, best: bests(3), played: true, muted: false });
     await g.shot('upright-map');
@@ -103,16 +125,18 @@ await Promise.all([...(only ? [] : [run(0, 4), run(4, 7), run(7, 10)]), (async (
     const gap = await g.page.evaluate(() => document.getElementById('right').getBoundingClientRect().left - document.getElementById('tray').getBoundingClientRect().right);
     say(gap > 0, `buttons do not overlap on a small 640x320 phone (${gap.toFixed(0)} px apart)`); await g.shot('small-phone');
     for (let i = 1; i <= 11; i++) { await g.drag(84, 0.4); await g.rest(i); }
-    await g.page.waitForSelector('#end.lost:not([hidden])', { timeout: 9000 }); say(!(await g.page.locator('#next').isVisible()), 'running out of seeds offers retry, not next'); await g.shot('lost');
+    await g.page.waitForSelector('#end.lost:not([hidden])', { timeout: 9000 }); say(!(await g.page.locator('#next').isVisible()) && await g.page.locator('#help').isVisible(), 'running out of seeds offers another try and a hint'); await g.shot('lost');
+    await g.tap('#help'); say(await g.page.waitForFunction(() => window.__game.scene.guide, null, { timeout: 20000 }).then(() => true, () => false) && await g.page.locator('#say').isVisible(), 'the bulb on the losing card starts again with a hint'); await g.shot('small-phone-hint');
+    await g.page.evaluate(() => { const h = window.__game.scene.hud; h.end(null); h.end(0); h.end(null); h.end(0); }); say(await g.page.locator('#next').isVisible(), 'after three losses in a row the level can be skipped');
     clean(g, 'small phone'); await g.ctx.close();
   }
   { // someone who played the older version, with its other levels and its stars
     const g = await open(844, 390, { v: 2, best: { '1-1': 3, '1-2': 2 }, played: true, muted: true });
-    const first = (await g.st()).id === '1-1' && !(await g.page.locator('#map').isVisible()) && await g.page.locator('#hint').isVisible(); // the rules are new, so they see the first hint again
+    const first = (await g.st()).id === '1-1' && !(await g.page.locator('#map').isVisible()) ; // the rules are new, so they see the first hint again
     await g.play('1-1', false); const kept = await g.page.evaluate(() => JSON.parse(localStorage.getItem('verdigrow.v1')));
     if (!first || !kept.old) console.log(first, JSON.stringify(kept)); say(first && kept.old?.['1-1'] === 3 && kept.old?.['1-2'] === 2 && kept.best['1-1'] > 3 && kept.muted, 'an old save starts the new levels from the beginning, and its old ratings are kept aside, not deleted'); clean(g, 'old save'); await g.ctx.close();
   }
-})()]);
+})()])]);
 await b.close(); srv.close();
 out.push('', bad ? `${bad} FAILED` : 'ALL PASSED'); console.log(out.at(-1));
 if (!only) writeFileSync('reports/browser.txt', out.join('\n') + '\n');

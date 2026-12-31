@@ -6,7 +6,9 @@ import { HINTS } from './game/hint';
 import { SPOTS, flower, nodeSvg, paintMap } from './game/map';
 import { save, store } from './save';
 import { KINDS } from './sim/types';
-import type { LevelDef, SeedKind } from './sim/types';
+import type { LevelDef, SeedKind, Shot } from './sim/types';
+import PLANS from './levels/hints.json';
+import { HEBREW } from './game/text';
 
 const LEVELS = Object.entries(import.meta.glob<LevelDef>('./levels/level*.json', { eager: true, import: 'default' })).sort(([a], [b]) => (a < b ? -1 : 1)).map(([, l]) => l);
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -33,7 +35,8 @@ const ICONS: Record<SeedKind, string> = {
 };
 
 const best = (i: number) => save.best[LEVELS[i].id] ?? 0;
-const isOpen = (i: number) => i === 0 || best(i) > 0 || best(i - 1) > 0;
+const isOpen = (i: number) => i === 0 || best(i) > 0 || best(i - 1) > 0 || i < (save.open ?? 0);
+let fails = 0; // in a row, on this level
 
 const scene = new GameScene();
 scene.level = LEVELS[0];
@@ -51,36 +54,33 @@ scene.hud = {
     const e = $('end'); e.hidden = pct === null;
     if (pct === null) return;
     e.className = pct ? 'won' : 'lost'; e.classList.toggle('full', pct >= 100);
-    $('next').hidden = !pct;
+    fails = pct ? 0 : fails + 1;
+    $('next').hidden = !pct && fails < 3; // nobody has to stay stuck
+    $('help').hidden = !!pct;
     $('endbloom').innerHTML = pct ? gauge(pct, true) : '';
     if (pct >= 100) for (let i = 0; i < 6; i++) setTimeout(() => sound.petal(4 + i), 150 + i * 110);
   },
-  fired() { $('hint').hidden = true; },
+  say(text, more, stuck, kind) {
+    const s = $('say'); s.hidden = !text; if (text) { s.innerHTML = kind ? `<i>${HINTS[kind]}</i>` : ''; const d = s.appendChild(document.createElement('div')); for (const [t, c] of [[text, 'b'], [more, 'small']] as const) if (t) d.appendChild(document.createElement(c)).textContent = t; }
+    $('retry').classList.toggle('look', stuck);
+  },
 };
 
 function openLevel(i: number): void {
+  if (i !== current) fails = 0;
   current = i; onMap = false;
   const l = LEVELS[i];
+  scene.plan = (PLANS as Record<string, unknown>)[l.id] as Shot[];
+  scene.coach = best(i) ? 0 : i === 0 ? 2 : i === 1 || l.teaches ? 1 : 0; // the first levels, and every new plant, explain themselves
   $('tray').innerHTML = KINDS.filter((k) => l.seeds[k]).map((k) => `<button class="seed" id="${k}" aria-label="${k} seed"><svg viewBox="0 0 40 40">${ICONS[k]}</svg><b></b></button>`).join('');
   $('map').hidden = true; $('hud').hidden = false;
   scene.running = true;
   scene.openLevel(l);
-  showHint();
   sound.music(l.theme ?? 'dawn');
-}
-/** A seed the player has not used before gets a little moving picture, until the level is won. */
-function showHint(): void {
-  const k = LEVELS[current].teaches, h = $('hint');
-  h.hidden = !k || best(current) > 0;
-  if (h.hidden || !k) return;
-  h.innerHTML = HINTS[k];
-  const zoom = Math.min(W / (scene.level.world.width * 64), H / ((scene.level.world.height + 1.35) * 64));
-  const x = 3.6 * 64 * zoom + (W - scene.level.world.width * 64 * zoom) / 2, y = H - (1.35 + 4.3) * 64 * zoom;
-  h.style.left = Math.round(x - 14) + 'px'; h.style.top = Math.max(70, Math.round(y - 116)) + 'px';
 }
 function openMap(): void {
   onMap = true; scene.running = false;
-  scene.hud.end(null); $('hint').hidden = true; $('hud').hidden = true; $('map').hidden = false;
+  scene.hud.end(null); $('hud').hidden = true; $('map').hidden = false;
   sound.slow(false); sound.music('map');
   drawMap();
 }
@@ -101,7 +101,7 @@ function fit(): void {
   game.scale.resize(Math.round(W * dpr), Math.round(H * dpr));
   game.canvas.style.width = W + 'px'; game.canvas.style.height = H + 'px';
   if (scene.sim) scene.layout();
-  if (onMap) drawMap(); else if (!$('hint').hidden) showHint();
+  if (onMap) drawMap();
 }
 game.events.once(Phaser.Core.Events.READY, fit);
 scene.booted = () => { if (LEVELS.some((_, i) => best(i))) openMap(); else openLevel(0); }; // a new player lands straight in the first level
@@ -131,10 +131,12 @@ stage.addEventListener('pointerup', () => sound.unlock()); // iOS counts the rel
 for (const t of ['contextmenu', 'touchmove', 'gesturestart']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
 
 const press = (id: string, f: () => void) => $(id).addEventListener('click', f);
-const again = () => { scene.restart(); showHint(); sound.tap(); };
+const again = () => { scene.restart(); sound.tap(); };
 press('retry', again); press('again', again);
+press('bulb', () => { sound.tap(); scene.askHint(); }); press('help', () => { again(); scene.askHint(); });
+$('say').dir = HEBREW ? 'rtl' : 'ltr';
 press('tomap', () => { sound.tap(); openMap(); }); press('endmap', () => { sound.tap(); openMap(); });
-press('next', () => { sound.tap(); if (current + 1 < LEVELS.length) openLevel(current + 1); else openMap(); });
+press('next', () => { sound.tap(); if (!best(current)) { save.open = Math.max(save.open ?? 0, current + 2); store(); } if (current + 1 < LEVELS.length) openLevel(current + 1); else openMap(); });
 $('tray').addEventListener('click', (e) => { const b = (e.target as Element).closest('button'); if (b) scene.select(b.id as SeedKind); });
 $('nodes').addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button'); if (!b) return;

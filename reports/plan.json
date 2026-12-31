@@ -19,17 +19,17 @@
   "shots": [
    {
     "kind": "vine",
-    "angle": -20,
-    "power": 0.35
+    "angle": 50,
+    "power": 0.3
    },
    {
     "kind": "vine",
-    "angle": 7.5,
-    "power": 0.75
+    "angle": -12.5,
+    "power": 1
    }
   ],
   "bloom": 100,
-  "afterFirst": "c0ad8972"
+  "afterFirst": "3291a861"
  },
  "1-3": {
   "shots": [
@@ -63,52 +63,52 @@
   "bloom": 100,
   "afterFirst": "41798af0"
  },
- "1-5": {
-  "shots": [
-   {
-    "kind": "vine",
-    "angle": 40,
-    "power": 0.3
-   },
-   {
-    "kind": "root",
-    "angle": -10,
-    "power": 0.8
-   },
-   {
-    "kind": "vine",
-    "angle": -2.5,
-    "power": 0.75
-   }
-  ],
-  "bloom": 100,
-  "afterFirst": "66435ca0"
- },
  "1-4": {
   "shots": [
    {
     "kind": "vine",
-    "angle": 82.5,
-    "power": 0.6
+    "angle": 75,
+    "power": 0.5
    },
    {
     "kind": "root",
-    "angle": 5,
-    "power": 0.4
+    "angle": 22.5,
+    "power": 0.5
+   },
+   {
+    "kind": "root",
+    "angle": -10,
+    "power": 0.85
+   }
+  ],
+  "bloom": 100,
+  "afterFirst": "32438622"
+ },
+ "1-5": {
+  "shots": [
+   {
+    "kind": "vine",
+    "angle": 7.5,
+    "power": 0.8
+   },
+   {
+    "kind": "root",
+    "angle": 32.5,
+    "power": 0.45
    },
    {
     "kind": "vine",
-    "angle": -2.5,
-    "power": 0.95
+    "angle": 57.5,
+    "power": 0.5
    },
    {
-    "kind": "root",
-    "angle": -5,
-    "power": 0.45
+    "kind": "vine",
+    "angle": -20,
+    "power": 0.75
    }
   ],
   "bloom": 95,
-  "afterFirst": "15745368"
+  "afterFirst": "15865fb1"
  },
  "1-8": {
   "shots": [

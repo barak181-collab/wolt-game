@@ -15,7 +15,7 @@ if (process.send) process.on('message', ({ file, kind, angle }: Job) => {
   process.send!([n, wins]);
 });
 else {
-  const only = process.argv.slice(2).map(Number), files = readdirSync(dir).sort().filter((_, i) => !only.length || only.includes(i + 1));
+  const only = process.argv.slice(2).map(Number), files = readdirSync(dir).filter((f) => /^level/.test(f)).sort().filter((_, i) => !only.length || only.includes(i + 1));
   const jobs: Job[] = files.flatMap((file) => KINDS.filter((k) => load(file).seeds[k]).flatMap((kind) => Array.from({ length: 481 }, (_, i) => ({ file, kind, angle: -35 + i / 4 }))));
   const sum = new Map(files.map((f) => [f, [0, 0]]));
   await Promise.all(Array.from({ length: availableParallelism() }, () => new Promise<void>((done) => {

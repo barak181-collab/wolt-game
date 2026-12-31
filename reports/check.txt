@@ -14,18 +14,18 @@ level01.json (1-1)
   PASS  not a fluke: that win survives 100.0% of small slips of the thumb (at least 40%)
 
 level02.json (1-2)
-  PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 3.8 cm
+  PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 1.5 cm
   PASS  same shots, same result: 24/24 identical here, 24/24 identical with another phone's maths
   PASS  no single shot wins: 0 of 645
-        a shot takes 2.0 s until the next, 4.1 s at the slow end
+        a shot takes 2.2 s until the next, 4.2 s at the slow end
   PASS  without plants nobody wins: 0 of 1500 whole games
         difficulty: firing blindly until the seeds run out wins 25.1% of games
-        2 shots, searching: 188 wins in 2400 tries, up to 1 of 1 machines freed
-  PASS  every win leans on an earlier plant: 0 of 188 wins survive without them
+        2 shots, searching: 181 wins in 2400 tries, up to 1 of 1 machines freed
+  PASS  every win leans on an earlier plant: 0 of 181 wins survive without them
         shortest win: 2 shots; kinds used in short wins: vine
         typical bloom: 97% (best 100%) in 2 shots
   PASS  a garden in full bloom (100%) is possible
-  PASS  can be won: vine -20° at 35%, then vine 7.5° at 75% (100% in bloom)
+  PASS  can be won: vine 50° at 30%, then vine -12.5° at 100% (100% in bloom)
   PASS  not a fluke: that win survives 100.0% of small slips of the thumb (at least 40%)
 
 level03.json (1-3)
@@ -44,38 +44,38 @@ level03.json (1-3)
   PASS  not a fluke: that win survives 100.0% of small slips of the thumb (at least 40%)
 
 level04.json (1-4)
-  PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 3.8 cm
-  PASS  same shots, same result: 24/24 identical here, 24/24 identical with another phone's maths
-  PASS  no single shot wins: 0 of 1290
-        a shot takes 2.4 s until the next, 4.0 s at the slow end
-  PASS  without plants nobody wins: 0 of 1500 whole games
-        difficulty: firing blindly until the seeds run out wins 16.3% of games
-        2 shots, searching: 0 wins in 2400 tries, up to 0 of 1 machines freed
-        3 shots, searching: 1 wins in 2400 tries, up to 1 of 1 machines freed
-        4 shots, searching: 48 wins in 2400 tries, up to 1 of 1 machines freed
-  PASS  every win leans on an earlier plant: 0 of 49 wins survive without them
-        shortest win: 3 shots; kinds used in short wins: root+vine
-  PASS  every seed in the bag has a job: of 928 wins, 0.0% did without vine, 0.0% did without root (at most 15%)
-        typical bloom: 100% (best 100%) in 3 shots, 95% (best 97%) in 4 shots
-  PASS  a garden in full bloom (100%) is possible
-  PASS  can be won: vine 82.5° at 60%, then root 5° at 40%, then vine -2.5° at 95%, then root -5° at 45% (95% in bloom)
-  PASS  not a fluke: that win survives 100.0% of small slips of the thumb (at least 40%)
-
-level05.json (1-5)
   PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 6.2 cm
   PASS  same shots, same result: 24/24 identical here, 24/24 identical with another phone's maths
   PASS  no single shot wins: 0 of 1290
         a shot takes 2.1 s until the next, 3.4 s at the slow end
   PASS  without plants nobody wins: 0 of 1500 whole games
-        difficulty: firing blindly until the seeds run out wins 13.4% of games
+        difficulty: firing blindly until the seeds run out wins 19.1% of games
         2 shots, searching: 0 wins in 2400 tries, up to 0 of 1 machines freed
-        3 shots, searching: 211 wins in 2400 tries, up to 1 of 1 machines freed
-  PASS  every win leans on an earlier plant: 0 of 211 wins survive without them
+        3 shots, searching: 196 wins in 2400 tries, up to 1 of 1 machines freed
+  PASS  every win leans on an earlier plant: 0 of 196 wins survive without them
         shortest win: 3 shots; kinds used in short wins: root+vine
-  PASS  every seed in the bag has a job: of 825 wins, 0.0% did without vine, 0.0% did without root (at most 15%)
-        typical bloom: 98% (best 100%) in 3 shots
+  PASS  every seed in the bag has a job: of 1210 wins, 0.0% did without vine, 0.0% did without root (at most 15%)
+        typical bloom: 95% (best 100%) in 3 shots
   PASS  a garden in full bloom (100%) is possible
-  PASS  can be won: vine 40° at 30%, then root -10° at 80%, then vine -2.5° at 75% (100% in bloom)
+  PASS  can be won: vine 75° at 50%, then root 22.5° at 50%, then root -10° at 85% (100% in bloom)
+  PASS  not a fluke: that win survives 100.0% of small slips of the thumb (at least 40%)
+
+level05.json (1-5)
+  PASS  stable for 30 s: moved 0.00 cm at most, settling while loading 2.7 cm
+  PASS  same shots, same result: 24/24 identical here, 24/24 identical with another phone's maths
+  PASS  no single shot wins: 0 of 1290
+        a shot takes 2.5 s until the next, 4.0 s at the slow end
+  PASS  without plants nobody wins: 0 of 1500 whole games
+        difficulty: firing blindly until the seeds run out wins 15.4% of games
+        2 shots, searching: 0 wins in 2400 tries, up to 0 of 1 machines freed
+        3 shots, searching: 5 wins in 2400 tries, up to 1 of 1 machines freed
+        4 shots, searching: 73 wins in 2400 tries, up to 1 of 1 machines freed
+  PASS  every win leans on an earlier plant: 0 of 78 wins survive without them
+        shortest win: 3 shots; kinds used in short wins: root+vine or root
+  PASS  every seed in the bag has a job: of 920 wins, 0.0% did without vine, 0.0% did without root (at most 15%)
+        typical bloom: 100% (best 100%) in 3 shots, 95% (best 100%) in 4 shots
+  PASS  a garden in full bloom (100%) is possible
+  PASS  can be won: vine 7.5° at 80%, then root 32.5° at 45%, then vine 57.5° at 50%, then vine -20° at 75% (95% in bloom)
   PASS  not a fluke: that win survives 100.0% of small slips of the thumb (at least 40%)
 
 level06.json (1-6)
@@ -172,7 +172,7 @@ level10.json (1-10)
   PASS  can be won: mushroom 45° at 95%, then vine 65° at 45%, then mushroom 72.5° at 35%, then vine 40° at 65%, then root 27.5° at 55%, then vine -5° at 80% (93% in bloom)
   PASS  not a fluke: that win survives 77.1% of small slips of the thumb (at least 40%)
 
-difficulty from level to level, blind wins: 42.1%  25.1%  22.8%  16.3%  13.4%  12.2%  8.9%  5.5%  4.0%  3.5%
+difficulty from level to level, blind wins: 42.1%  25.1%  22.8%  19.1%  15.4%  12.2%  8.9%  5.5%  4.0%  3.5%
   PASS  no level is much harder, or easier, than the one before it (x0.55 to x1.10)
 
-10 levels, ALL PASSED (317 s)
+10 levels, ALL PASSED (337 s)

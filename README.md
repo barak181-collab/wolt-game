@@ -10,6 +10,8 @@ One-finger physics puzzle. Seeds break nothing. Where one lands, a plant grows a
 
 Aiming: no pulling back. The finger leads a firefly, and the seed passes through it 0.6 s after launch (`src/game/aim.ts`). Bringing it back to the plant cancels.
 
+Help: the bulb explains the next step from where the player stands (`src/game/solver.ts` plays every answer to the end before showing it), a second tap shows the exact spot. Levels 1, 2, 3 and 6 explain themselves. After three losses a level can be skipped. After changing a level run `npm run hints` to refresh `src/levels/hints.json`.
+
 Commands:
 
 - `npm install`, then `npm run dev` to play on this network, `npm run build` for one self-contained `dist/index.html`
