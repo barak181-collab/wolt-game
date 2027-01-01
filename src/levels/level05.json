@@ -3,21 +3,18 @@
   "theme": "noon",
   "world": {"width": 22, "height": 11},
   "launcher": {"x": 3.6, "y": 3.2},
-  "seeds": {"vine": 4, "root": 3},
-  "first": "vine",
+  "seeds": {"root": 3, "mushroom": 4},
+  "first": "root",
   "spread": 4.3,
-  "ponds": [
-    {"x": 10.1, "w": 2.6}
-  ],
   "terrain": [
-    {"x": 15.8, "y": 2.4, "w": 12.4, "h": 1.0, "look": "earth"},
-    {"x": 20.0, "y": 0.95, "w": 4, "h": 1.9, "look": "earth"}
+    {"x": 10.8, "y": 8.65, "w": 0.4, "h": 10.7, "look": "frame"},
+    {"x": 18.5, "y": 1.4, "w": 7, "h": 2.8, "look": "earth"}
   ],
   "blocks": [
-    {"mat": "scrap", "x": 14, "y": 0.45, "w": 0.8, "h": 0.9},
-    {"mat": "scrap", "x": 14, "y": 1.35, "w": 0.8, "h": 0.9}
+    {"mat": "scrap", "x": 10.5, "y": 1.575, "w": 0.56, "h": 3.15},
+    {"mat": "scrap", "x": 11.1, "y": 1.575, "w": 0.56, "h": 3.15}
   ],
   "machines": [
-    {"x": 16.2, "y": 0.5, "look": 0}
+    {"x": 16.5, "y": 3.3, "look": 0}
   ]
 }

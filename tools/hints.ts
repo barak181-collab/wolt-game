@@ -15,12 +15,14 @@ function find(l: LevelDef): { shots: Shot[]; ease: number; odd: number } | null 
   let s = 99; const rnd = () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296, pick = <T,>(x: T[]) => x[Math.floor(rnd() * x.length)];
   const kinds = KINDS.filter((k) => l.seeds[k]), fits = (q: Shot[]) => kinds.every((k) => q.filter((x) => x.kind === k).length <= l.seeds[k]!);
   // a shot that is easy to understand: an open way to the firefly, and it lands about where it will grow
-  const plain = (q: Shot[]) => { let bad = 0; const sim = new Sim(l); for (const x of q) { const w = spotOf(x), y = l.launcher.y + w.y; let at: { x: number; y: number } | null = null, n = 0; const helped = sim.plants.length > 0; sim.launch(x); while (sim.phase === 'moving') { sim.step(); n++; const s = sim.seed; if (s && s.touched >= 0 && !at) { const p = s.body.getPosition(); at = { x: p.x, y: p.y }; if (n < 34) bad++; } const g = sim.events.find((e) => e.t === 'root'); if (g?.t === 'root' && at && !helped && (Math.abs(g.x - at.x) > 3.2 || at.y - g.y > 0.9)) bad++; sim.events.length = 0; } if (y < 0.4) bad++; } return bad; };
+  const plain = (q: Shot[]) => { let bad = 0; const sim = new Sim(l); for (const x of q) { const w = spotOf(x), y = l.launcher.y + w.y; let at: { x: number; y: number } | null = null, n = 0; const helped = sim.plants.length > 0; sim.launch(x); while (sim.phase === 'moving') { sim.step(); n++; const s = sim.seed; if (s && s.touched >= 0 && !at) { const p = s.body.getPosition(); at = { x: p.x, y: p.y }; if (n < 34) bad++; else if (n > 44) bad += 0.4; } // best of all: the ring sits right where the seed lands
+      const g = sim.events.find((e) => e.t === 'root'); if (g?.t === 'root' && at && !helped && (Math.abs(g.x - at.x) > 3.2 || at.y - g.y > 0.9)) bad++; sim.events.length = 0; } if (y < 0.15) bad++; } return bad; };
   let pre: { shots: Shot[]; near: number; kills: number }[] = [{ shots: [], near: 99, kills: 0 }], wins: Shot[][] = [];
   for (let depth = 1; depth <= 6 && wins.filter((q) => !plain(q)).length < 3 && (!wins.length || depth <= wins[0].length + 1); depth++) {
     const next: typeof pre = [], top = Math.max(...pre.map((p) => p.kills)), good = pre.filter((p) => p.kills === top), close = [...good].sort((a, b) => a.near - b.near).slice(0, 80);
+    const aimed = (): Shot | null => shotThrough(pick(kinds), { x: 1.5 + rnd() * (l.world.width - 5), y: pick([0.34, 0.34, 0.5, 1, 1.5, 2, 2.9, 3.2]) - l.launcher.y });
     for (let n = 0; n < (depth > 3 ? 2500 : 4000); n++) {
-      const q = [...pick(n % 3 ? good : close).shots, { kind: pick(kinds), angle: pick(n % 4 ? CALM : ANGLES), power: pick(POWERS) }];
+      const q = [...pick(n % 3 ? good : close).shots, (n % 2 && aimed()) || { kind: pick(kinds), angle: pick(n % 4 ? CALM : ANGLES), power: pick(POWERS) }];
       if (!fits(q) || !shotThrough(q[depth - 1].kind, spotOf(q[depth - 1]))) continue;
       const r = play(l, q);
       if (r.won && r.shots === depth) { if (kinds.every((k) => q.slice(0, -1).some((s) => s.kind === k))) wins.push(q); } // a hint should show what every plant is for

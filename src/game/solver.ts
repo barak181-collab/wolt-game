@@ -12,6 +12,8 @@ export interface Step {
   goal: { x: number; y: number } | null;
   /** what helped it along */
   by: 'bridge' | 'mushroom' | null;
+  /** where it first meets that plant: the place to aim at */
+  via: { x: number; y: number } | null;
 }
 export interface Hint { step: Step; /** shots still needed, this one included */ left: number }
 
@@ -32,14 +34,15 @@ function wins(level: LevelDef, done: Shot[], more: Shot[]): number {
   return 0;
 }
 function describe(level: LevelDef, done: Shot[], shot: Shot): Step {
-  const sim = replay(level, done)!, step: Step = { shot, plant: null, goal: null, by: null };
+  const sim = replay(level, done)!, step: Step = { shot, plant: null, goal: null, by: null, via: null };
+  const met = (by: 'bridge' | 'mushroom') => { if (by === 'mushroom' || !step.by) step.by = by; const p = sim.seed?.body.getPosition(); if (p) step.via ??= { x: p.x, y: p.y - 0.25 }; };
   const before = sim.plants.length;
   sim.launch(shot);
   while (sim.phase === 'moving') {
     sim.step();
-    for (const e of sim.events) { if (e.t === 'bounce') step.by = 'mushroom'; if (e.t === 'freed') step.goal ??= { x: e.x, y: e.y }; if (e.t === 'root') step.plant = { kind: e.kind, x: e.x, y: e.y, length: 0 }; }
+    for (const e of sim.events) { if (e.t === 'bounce') met('mushroom'); if (e.t === 'freed') step.goal ??= { x: e.x, y: e.y }; if (e.t === 'root') step.plant = { kind: e.kind, x: e.x, y: e.y, length: 0 }; }
     sim.events.length = 0;
-    if (sim.seed && !step.by) for (let c = sim.seed.body.getContactList(); c; c = c.next) if (c.contact.isTouching() && (c.other?.getUserData() as { type?: string } | null)?.type === 'plant') step.by = 'bridge';
+    if (sim.seed && !step.by) for (let c = sim.seed.body.getContactList(); c; c = c.next) if (c.contact.isTouching() && (c.other?.getUserData() as { type?: string } | null)?.type === 'plant') met('bridge');
   }
   if (step.plant) step.plant.length = sim.plants.slice(before).at(-1)?.length ?? 0;
   return step;
@@ -60,7 +63,7 @@ export function* solve(level: LevelDef, done: Shot[], plan: Shot[], tries = 260)
   // a single shot that wins from here, near the ones that are known to work, then anywhere
   let s = 7 + done.length * 31;
   const rnd = () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296;
-  const some = (n: number): Shot | null => { const a = any(n); return a && level.launcher.y + spotOf(a).y > 0.4 ? a : null; }; // the firefly has to stay in sight
+  const some = (n: number): Shot | null => { const a = any(n); return a && level.launcher.y + spotOf(a).y > 0.15 ? a : null; }; // the firefly has to stay in sight
   const any = (n: number): Shot | null => {
     const near = n % 2 === 0 ? plan[Math.floor(rnd() * plan.length)] : null, kind = kinds[Math.floor(rnd() * kinds.length)];
     if (near) { const w = spotOf(near); return shotThrough(left[near.kind] > 0 ? near.kind : kind, { x: w.x + (rnd() - 0.5) * 4, y: w.y + (rnd() - 0.5) * 3 }); }

@@ -3,72 +3,192 @@
   "shots": [
    {
     "kind": "vine",
-    "angle": 5,
-    "power": 0.9
+    "angle": 2.5,
+    "power": 1
    },
    {
     "kind": "vine",
-    "angle": -17.5,
-    "power": 0.45
+    "angle": 5,
+    "power": 0.8
    }
   ],
   "bloom": 100,
-  "afterFirst": "b476ec58"
+  "afterFirst": "1fb401d4"
  },
  "1-2": {
   "shots": [
    {
     "kind": "vine",
-    "angle": 50,
-    "power": 0.3
+    "angle": -12.5,
+    "power": 0.55
    },
    {
     "kind": "vine",
-    "angle": -12.5,
-    "power": 1
+    "angle": 55,
+    "power": 0.55
    }
   ],
   "bloom": 100,
-  "afterFirst": "3291a861"
- },
- "1-3": {
-  "shots": [
-   {
-    "kind": "root",
-    "angle": 12.5,
-    "power": 0.75
-   },
-   {
-    "kind": "root",
-    "angle": 20,
-    "power": 0.5
-   }
-  ],
-  "bloom": 100,
-  "afterFirst": "ef6a9bf0"
- },
- "1-6": {
-  "shots": [
-   {
-    "kind": "mushroom",
-    "angle": 7.5,
-    "power": 0.95
-   },
-   {
-    "kind": "mushroom",
-    "angle": 30,
-    "power": 0.6
-   }
-  ],
-  "bloom": 100,
-  "afterFirst": "41798af0"
+  "afterFirst": "6a347179"
  },
  "1-4": {
   "shots": [
    {
+    "kind": "root",
+    "angle": -2.5,
+    "power": 0.8
+   },
+   {
+    "kind": "root",
+    "angle": 2.5,
+    "power": 0.65
+   }
+  ],
+  "bloom": 100,
+  "afterFirst": "c73cb6b3"
+ },
+ "1-3": {
+  "shots": [
+   {
+    "kind": "mushroom",
+    "angle": -5,
+    "power": 1
+   },
+   {
+    "kind": "mushroom",
+    "angle": 7.5,
+    "power": 0.7
+   }
+  ],
+  "bloom": 95,
+  "afterFirst": "9265e5d0"
+ },
+ "1-6": {
+  "shots": [
+   {
     "kind": "vine",
-    "angle": 75,
+    "angle": 2.5,
+    "power": 0.45
+   },
+   {
+    "kind": "root",
+    "angle": 15,
+    "power": 0.65
+   },
+   {
+    "kind": "root",
+    "angle": 0,
     "power": 0.5
+   }
+  ],
+  "bloom": 100,
+  "afterFirst": "20a1ef46"
+ },
+ "1-5": {
+  "shots": [
+   {
+    "kind": "mushroom",
+    "angle": 17.5,
+    "power": 0.9
+   },
+   {
+    "kind": "mushroom",
+    "angle": 7.5,
+    "power": 1
+   },
+   {
+    "kind": "mushroom",
+    "angle": 30,
+    "power": 0.75
+   }
+  ],
+  "bloom": 100,
+  "afterFirst": "a246df8b"
+ },
+ "1-7": {
+  "shots": [
+   {
+    "kind": "vine",
+    "angle": 70,
+    "power": 0.45
+   },
+   {
+    "kind": "root",
+    "angle": 17.5,
+    "power": 0.4
+   },
+   {
+    "kind": "vine",
+    "angle": 7.5,
+    "power": 0.75
+   },
+   {
+    "kind": "vine",
+    "angle": 17.5,
+    "power": 0.55
+   }
+  ],
+  "bloom": 97,
+  "afterFirst": "094e2585"
+ },
+ "1-8": {
+  "shots": [
+   {
+    "kind": "vine",
+    "angle": -5,
+    "power": 0.5
+   },
+   {
+    "kind": "vine",
+    "angle": 17.5,
+    "power": 0.8
+   },
+   {
+    "kind": "mushroom",
+    "angle": 65,
+    "power": 0.6
+   },
+   {
+    "kind": "mushroom",
+    "angle": 12.5,
+    "power": 0.45
+   },
+   {
+    "kind": "mushroom",
+    "angle": 7.5,
+    "power": 1
+   }
+  ],
+  "bloom": 97,
+  "afterFirst": "51d3c7e0"
+ },
+ "1-9": {
+  "shots": [
+   {
+    "kind": "mushroom",
+    "angle": -2.5,
+    "power": 0.85
+   },
+   {
+    "kind": "vine",
+    "angle": 17.5,
+    "power": 0.55
+   },
+   {
+    "kind": "mushroom",
+    "angle": 0,
+    "power": 0.95
+   }
+  ],
+  "bloom": 100,
+  "afterFirst": "e2f442fd"
+ },
+ "1-10": {
+  "shots": [
+   {
+    "kind": "vine",
+    "angle": 17.5,
+    "power": 0.45
    },
    {
     "kind": "root",
@@ -77,146 +197,31 @@
    },
    {
     "kind": "root",
-    "angle": -10,
-    "power": 0.85
-   }
-  ],
-  "bloom": 100,
-  "afterFirst": "32438622"
- },
- "1-5": {
-  "shots": [
-   {
-    "kind": "vine",
-    "angle": 7.5,
-    "power": 0.8
+    "angle": -2.5,
+    "power": 0.9
    },
    {
     "kind": "root",
-    "angle": 32.5,
-    "power": 0.45
-   },
-   {
-    "kind": "vine",
-    "angle": 57.5,
-    "power": 0.5
-   },
-   {
-    "kind": "vine",
-    "angle": -20,
-    "power": 0.75
-   }
-  ],
-  "bloom": 95,
-  "afterFirst": "15865fb1"
- },
- "1-8": {
-  "shots": [
-   {
-    "kind": "vine",
-    "angle": -7.5,
-    "power": 0.35
-   },
-   {
-    "kind": "mushroom",
-    "angle": 12.5,
-    "power": 0.95
-   },
-   {
-    "kind": "mushroom",
-    "angle": 75,
-    "power": 0.55
-   },
-   {
-    "kind": "vine",
-    "angle": 40,
-    "power": 0.6
-   }
-  ],
-  "bloom": 100,
-  "afterFirst": "778dd1fa"
- },
- "1-7": {
-  "shots": [
-   {
-    "kind": "root",
-    "angle": 57.5,
-    "power": 0.6
-   },
-   {
-    "kind": "mushroom",
-    "angle": 27.5,
-    "power": 0.95
-   },
-   {
-    "kind": "root",
-    "angle": -10,
-    "power": 0.95
-   }
-  ],
-  "bloom": 100,
-  "afterFirst": "4c6516b7"
- },
- "1-9": {
-  "shots": [
-   {
-    "kind": "mushroom",
-    "angle": 32.5,
+    "angle": 85,
     "power": 1
    },
    {
-    "kind": "vine",
-    "angle": 45,
-    "power": 0.3
-   },
-   {
-    "kind": "vine",
-    "angle": 65,
-    "power": 0.55
-   },
-   {
-    "kind": "mushroom",
-    "angle": -10,
-    "power": 0.95
-   }
-  ],
-  "bloom": 98,
-  "afterFirst": "897fe6b5"
- },
- "1-10": {
-  "shots": [
-   {
-    "kind": "mushroom",
-    "angle": 45,
-    "power": 0.95
-   },
-   {
-    "kind": "vine",
-    "angle": 65,
-    "power": 0.45
+    "kind": "root",
+    "angle": 72.5,
+    "power": 0.65
    },
    {
     "kind": "mushroom",
     "angle": 72.5,
-    "power": 0.35
+    "power": 0.6
    },
    {
     "kind": "vine",
-    "angle": 40,
-    "power": 0.65
-   },
-   {
-    "kind": "root",
-    "angle": 27.5,
-    "power": 0.55
-   },
-   {
-    "kind": "vine",
-    "angle": -5,
-    "power": 0.8
+    "angle": 50,
+    "power": 0.45
    }
   ],
-  "bloom": 93,
-  "afterFirst": "818f9c1e"
+  "bloom": 100,
+  "afterFirst": "89991998"
  }
 }

@@ -1,0 +1,21 @@
+PASS  level 1 arrow wins 100%, first seed grows where pointed 100%, seeds: there 30, machine 30
+PASS  level 1 path  wins 100%, first seed grows where pointed 100%, seeds: there 30, machine 30
+PASS  level 2 arrow wins 100%, first seed grows where pointed 97%, seeds: there 31, machine 30, water 1
+PASS  level 2 path  wins 100%, first seed grows where pointed 100%, seeds: there 31, machine 30
+PASS  level 3 arrow wins 87%, first seed grows where pointed 100%, seeds: there 30, machine 26, elsewhere 14, stuck 3, lost 5
+PASS  level 3 path  wins 100%, first seed grows where pointed 100%, seeds: there 30, machine 30, elsewhere 10, lost 1
+PASS  level 4 arrow wins 100%, first seed grows where pointed 100%, seeds: there 30, machine 30
+PASS  level 4 path  wins 97%, first seed grows where pointed 100%, seeds: there 30, elsewhere 39, machine 29
+PASS  level 5 arrow wins 100%, first seed grows where pointed 100%, seeds: there 61, machine 30, elsewhere 6
+PASS  level 5 path  wins 100%, first seed grows where pointed 100%, seeds: there 61, machine 30, elsewhere 2
+PASS  level 6 arrow wins 100%, first seed grows where pointed 100%, seeds: there 30, elsewhere 30, machine 30
+PASS  level 6 path  wins 100%, first seed grows where pointed 100%, seeds: there 30, elsewhere 30, machine 30
+PASS  level 7 arrow wins 100%, first seed grows where pointed 100%, seeds: there 31, elsewhere 60, machine 30
+PASS  level 7 path  wins 100%, first seed grows where pointed 100%, seeds: there 30, elsewhere 60, machine 30
+PASS  level 8 arrow wins 90%, first seed grows where pointed 100%, seeds: there 31, elsewhere 57, machine 27, lost 19
+PASS  level 8 path  wins 100%, first seed grows where pointed 100%, seeds: there 30, elsewhere 54, machine 30
+PASS  level 9 arrow wins 97%, first seed grows where pointed 100%, seeds: there 30, elsewhere 36, machine 29, water 10, stuck 1
+PASS  level 9 path  wins 97%, first seed grows where pointed 100%, seeds: there 30, elsewhere 42, machine 29, water 1, stuck 1
+PASS  level 10 arrow wins 93%, first seed grows where pointed 100%, seeds: there 78, machine 58, elsewhere 44, stuck 2, water 1
+PASS  level 10 path  wins 67%, first seed grows where pointed 100%, seeds: there 84, machine 50, elsewhere 65, stuck 7, water 8
+ALL PASSED

@@ -1,12 +1,12 @@
 {
- "1-1": [{"kind":"vine","angle":44,"power":0.24},{"kind":"vine","angle":12.5,"power":0.45}],
- "1-2": [{"kind":"vine","angle":50,"power":0.3},{"kind":"vine","angle":0,"power":0.7}],
- "1-3": [{"kind":"root","angle":5,"power":0.85},{"kind":"root","angle":35,"power":0.5}],
- "1-4": [{"kind":"vine","angle":45,"power":0.3},{"kind":"root","angle":7.5,"power":0.45},{"kind":"root","angle":42.5,"power":0.4}],
- "1-5": [{"kind":"vine","angle":45.75,"power":0.24},{"kind":"root","angle":7.5,"power":0.45},{"kind":"vine","angle":40,"power":0.5},{"kind":"vine","angle":42.5,"power":0.5}],
- "1-6": [{"kind":"mushroom","angle":7.5,"power":0.95},{"kind":"mushroom","angle":30,"power":0.6}],
- "1-7": [{"kind":"root","angle":-2.5,"power":0.45},{"kind":"mushroom","angle":13.75,"power":0.8},{"kind":"mushroom","angle":25,"power":0.6},{"kind":"mushroom","angle":23.5,"power":0.55}],
- "1-8": [{"kind":"vine","angle":36.5,"power":0.26},{"kind":"mushroom","angle":47.5,"power":0.55},{"kind":"vine","angle":39.5,"power":0.6}],
- "1-9": [{"kind":"mushroom","angle":27.5,"power":0.35},{"kind":"vine","angle":0,"power":0.8},{"kind":"vine","angle":11.25,"power":0.6}],
- "1-10": [{"kind":"mushroom","angle":17.5,"power":0.3},{"kind":"root","angle":-2.5,"power":0.55},{"kind":"vine","angle":50,"power":0.69},{"kind":"root","angle":-10,"power":0.55},{"kind":"mushroom","angle":12.5,"power":0.6}]
+ "1-1": [{"kind":"vine","angle":2.5,"power":0.3},{"kind":"vine","angle":-2.5,"power":0.7}],
+ "1-2": [{"kind":"vine","angle":-4.75,"power":0.47},{"kind":"vine","angle":-3.75,"power":0.54}],
+ "1-3": [{"kind":"mushroom","angle":21.75,"power":0.61},{"kind":"mushroom","angle":-2.25,"power":0.87}],
+ "1-4": [{"kind":"root","angle":10,"power":0.4},{"kind":"root","angle":2.5,"power":0.65}],
+ "1-5": [{"kind":"root","angle":0,"power":0.8},{"kind":"mushroom","angle":28.5,"power":0.57},{"kind":"root","angle":3.75,"power":0.72}],
+ "1-6": [{"kind":"vine","angle":5,"power":0.37},{"kind":"root","angle":42.5,"power":0.45},{"kind":"root","angle":-1.75,"power":0.63}],
+ "1-7": [{"kind":"vine","angle":7.25,"power":0.26},{"kind":"root","angle":5,"power":0.55},{"kind":"vine","angle":-2.5,"power":0.35},{"kind":"vine","angle":-3.75,"power":0.52}],
+ "1-8": [{"kind":"vine","angle":-3.5,"power":0.46},{"kind":"mushroom","angle":40,"power":0.95},{"kind":"vine","angle":9.75,"power":0.99}],
+ "1-9": [{"kind":"mushroom","angle":10,"power":0.62},{"kind":"vine","angle":36.5,"power":0.54},{"kind":"vine","angle":-2.5,"power":1}],
+ "1-10": [{"kind":"mushroom","angle":1,"power":0.54},{"kind":"vine","angle":-3,"power":0.68},{"kind":"vine","angle":18.75,"power":0.72},{"kind":"root","angle":-1,"power":1},{"kind":"mushroom","angle":-1.75,"power":1}]
 }

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
-    "check": "tsx tools/aim.ts && tsx tools/advice.ts && tsx tools/check.ts",
+    "check": "tsx tools/aim.ts && tsx tools/advice.ts && tsx tools/naive.ts && tsx tools/check.ts",
     "test:browser": "node tools/browser.mjs",
     "test": "npm run build && npm run check && npm run test:browser",
     "hints": "tsx tools/hints.ts"

@@ -40,7 +40,8 @@ type Tag = Block | Machine | Seed | Plant | Ground;
 export type Phase = 'ready' | 'moving' | 'won' | 'failed';
 
 export const MUSHROOM = { stem: 0.55, capW: 1.35, capH: 0.62 };
-const BOUNCE = { gain: 1.05, min: 10, max: 18 };
+/** the jump a mushroom gives, m/s */
+export const JUMP = { x: 4.5, y: 11.5 };
 /** The bridge grows level, away from the player, until something stands in its way. Seeds on it are carried along. */
 export const BRIDGE = { max: 7, step: 0.25, every: 2, carry: 4.5, top: 0.08 };
 export const ROOT = { reach: 2.1, from: 16, every: 7 };
@@ -174,20 +175,13 @@ export class Sim {
     // Which way is "out" of the cap here, in world space?
     const p = s.body.getPosition(), l = plant.host.getLocalPoint(p);
     const n = Math.sin(plant.la), k = Math.cos(plant.la);
-    const rx = l.x - plant.lx, ry = l.y - plant.ly, x = rx * k + ry * n, y = -rx * n + ry * k;
+    const rx = l.x - plant.lx, ry = l.y - plant.ly, y = -rx * n + ry * k;
     if (y < MUSHROOM.stem * plant.stage) return; // hit from the side or below: an ordinary bump
-    // Mostly the way the cap points, tilted a little by where on the dome it lands: steerable, never random.
-    const nx = 0.26 * clamp(x / MUSHROOM.capW, -1, 1), len = Math.sqrt(1 + nx * nx);
-    const out = plant.host.getWorldVector(new Vec2((nx * k - n) / len, (nx * n + k) / len));
-    const vn = this.seedVel.x * out.x + this.seedVel.y * out.y;
-    if (vn >= -0.5) return;
+    if (this.seedVel.y > 0.5) return;
+    // Every seed that lands on a mushroom makes the very same jump, up and to the right. What you see before you let go is what happens.
     c.setEnabled(false);
     s.bounceUntil = s.age + 8;
-    const lift = Math.max(-vn * BOUNCE.gain, BOUNCE.min) - vn;
-    let vx = this.seedVel.x + out.x * lift, vy = this.seedVel.y + out.y * lift;
-    const sp = Math.sqrt(vx * vx + vy * vy);
-    if (sp > BOUNCE.max) { vx *= BOUNCE.max / sp; vy *= BOUNCE.max / sp; }
-    this.bounce = { x: vx, y: vy };
+    this.bounce = { x: JUMP.x, y: JUMP.y };
     this.events.push({ t: 'bounce', x: p.x, y: p.y - SEED_R, plant: plant.id });
   }
 
@@ -283,19 +277,23 @@ export class Sim {
       this.seed = null;
       return;
     }
-    let support: Body | null = null, supportY = 1e9, touching = false, carried = false;
+    let support: Body | null = null, supportY = 1e9, touching = false, carried = false, landed: Body | null = null;
     for (let e = s.body.getContactList(); e; e = e.next) {
       if (!e.contact.isTouching() || !e.other) continue;
       if (capOf(e.contact.getFixtureA()) || capOf(e.contact.getFixtureB())) continue;
       touching = true;
-      if ((e.other.getUserData() as Tag | null)?.type === 'plant') carried = true;
+      const onPlant = (e.other.getUserData() as Tag | null)?.type === 'plant';
+      if (onPlant) carried = true;
       const y = e.contact.getWorldManifold(null)?.points[0]?.y ?? p.y;
+      if (!onPlant && p.y - y > SEED_R * 0.7) landed = e.other; // on top of something, not against its side
       if (y < supportY) { supportY = y; support = e.other; }
     }
     if (touching && s.touched < 0) {
       s.touched = s.age;
       s.body.setAngularDamping(5);
     }
+    // A seed grows where it lands. It never rolls away from the spot the player chose; only a bridge carries it on.
+    if (landed && !carried) { this.root(s, landed); return; }
     if (s.touched >= 0) s.body.setLinearDamping(carried ? 0 : ROLL_DRAG);
     if (carried) { const v = s.body.getLinearVelocity(); if (v.x < BRIDGE.carry) s.body.setLinearVelocity(new Vec2(Math.min(BRIDGE.carry, v.x + 0.35), v.y)); }
     const speed = s.body.getLinearVelocity().length();

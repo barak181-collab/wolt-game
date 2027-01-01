@@ -1,6 +1,6 @@
 import '../sim/detmath';
 import Phaser from 'phaser';
-import { BLOOM, DT, MUSHROOM, ROOT, SEED_R, Sim, clamp, launchVelocity, GRAVITY } from '../sim/sim';
+import { BLOOM, BRIDGE, DT, MUSHROOM, JUMP, ROOT, SEED_R, Sim, clamp, launchVelocity, GRAVITY } from '../sim/sim';
 import type { Machine, Plant } from '../sim/sim';
 import { KINDS } from '../sim/types';
 import type { LevelDef, SeedKind, Shot, SimEvent, Theme } from '../sim/types';
@@ -202,6 +202,11 @@ export class GameScene extends Phaser.Scene {
 
   /** CSS pixels per metre of garden */
   get pxPerMetre(): number { return (this.view.zoom * PX * this.game.canvas.clientWidth) / this.scale.width; }
+  /** the point under the finger (CSS pixels), in metres from the launcher */
+  spotAt(x: number, y: number, W: number, H: number): Spot {
+    const m = this.pxPerMetre, L = this.level.launcher;
+    return { x: (x - W / 2) / m + this.level.world.width / 2 - L.x, y: (H - y) / m - GROUND_SHOWN - L.y };
+  }
   private get canAim(): boolean { return !this.sim.seed && !this.breath && (this.sim.phase === 'ready' || this.sim.phase === 'moving') && this.sim.left[this.selected] > 0; }
   aimStart(): void { if (this.canAim) { this.lead = { x: 0, y: 0 }; this.queued = null; this.lastTick = 0; } }
   /** dx, dy: metres from the launcher, y up */
@@ -209,7 +214,7 @@ export class GameScene extends Phaser.Scene {
     if (!this.lead) return;
     this.lead = { x: dx, y: dy };
     if (this.exact && this.guide?.step.shot.kind === this.selected) { // close enough to the yellow ring is exactly on it
-      const w = spotOf(this.guide.step.shot), on = Math.hypot(w.x - dx, w.y - dy) < 0.55;
+      const w = spotOf(this.guide.step.shot), on = Math.hypot(w.x - dx, w.y - dy) < 0.8;
       if (on) this.lead = w; if (on && !this.snapped) { buzz(10); this.sound2.tap(); } this.snapped = on;
     }
     const power = shotThrough(this.selected, this.lead)?.power ?? 0, tick = Math.floor(power * 12);
@@ -631,14 +636,15 @@ export class GameScene extends Phaser.Scene {
   /** The way the seed will fly, up to the first thing it touches. Black with a white rim, so it reads on a pale morning and on a dark night alike. */
   private aimDots(v: { x: number; y: number }): void {
     const L = this.level.launcher, g = this.aimG, at: [number, number, number][] = [], T = LEAD / 11, r = SEED_R * 0.95;
-    let px = L.x, py = L.y, hit = false;
+    let px = L.x, py = L.y, hit = false, cap = false;
     for (let i = 1; i <= 46 && !hit; i++) {
       const t = i * T, x = L.x + v.x * t, y = L.y + v.y * t - 0.5 * GRAVITY * t * t, d = Math.hypot(x - px, y - py) || 1, nx = (-(y - py) / d) * r, ny = ((x - px) / d) * r, fx = ((x - px) / d) * r, fy = ((y - py) / d) * r;
-      for (const s of [-0.8, 0, 0.8]) this.sim.world.rayCast(new Vec2(px + nx * s, py + ny * s), new Vec2(x + nx * s + fx, y + ny * s + fy), (f) => { if (f.getFilterCategoryBits() === 2) return -1; hit = true; return 0; });
+      for (const s of [-0.8, 0, 0.8]) this.sim.world.rayCast(new Vec2(px + nx * s, py + ny * s), new Vec2(x + nx * s + fx, y + ny * s + fy), (f) => { if (f.getFilterCategoryBits() === 2) return -1; hit = true; cap = (f.getUserData() as { kind?: string } | null)?.kind === 'mushroom' && y < py; return 0; });
       if (y < -0.2) hit = true;
       if (!hit && i !== 11) at.push([x * PX, -y * PX, (i < 11 ? 0.17 - i * 0.007 : 0.075) * PX]);
       px = x; py = y;
     }
+    if (cap) this.jump(px, py); else if (hit && py > 0) this.sprout(px, py);
     for (const [x, y, q] of at) g.fillStyle(0xffffff, 1).fillCircle(x, y, q + 0.055 * PX);
     for (const [x, y, q] of at) g.fillStyle(C.dot, 1).fillCircle(x, y, q);
   }
@@ -659,19 +665,46 @@ export class GameScene extends Phaser.Scene {
       else for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + this.clock * 0.3; g.beginPath(); g.arc(x * PX, -y * PX, r * PX, a, a + 0.2); g.strokePath(); }
     }
   }
+  /** The jump a mushroom gives to whatever lands on it: always the same, so it can be shown before it happens. */
+  private jump(x: number, y: number): void {
+    const g = this.aimG, v = JUMP, at: [number, number][] = []; let px = x, py = y, hit = false;
+    for (let i = 1; i <= 50 && !hit; i++) {
+      const t = i * 0.05, qx = x + v.x * t, qy = y + v.y * t - 0.5 * GRAVITY * t * t;
+      this.sim.world.rayCast(new Vec2(px, py), new Vec2(qx, qy), (f) => { if (f.getFilterCategoryBits() === 2 || (i < 5 && (f.getUserData() as { kind?: string } | null)?.kind === 'mushroom')) return -1; hit = true; return 0; });
+      if (qy < 0) hit = true;
+      if (!hit && i % 2 === 0) at.push([qx, qy]);
+      px = qx; py = qy;
+    }
+    for (const [d, c] of [[0.055, 0xffffff], [0, 0xd6336c]] as const) for (const [a, b] of at) g.fillStyle(c, 1).fillCircle(a * PX, -b * PX, (0.085 + d) * PX);
+  }
+  /** What will grow where the path ends: nothing is left to guess. Only on top of something; a seed that meets a wall or a plant drops or travels on. */
+  private sprout(x: number, y: number): void {
+    let top = -1; const g = this.aimG, kind = this.breath?.shot.kind ?? this.selected;
+    this.sim.world.rayCast(new Vec2(x, y + 0.3), new Vec2(x, y - 0.9), (f, p, n, u) => { if (f.getFilterCategoryBits() === 2) return -1; const t = (f.getBody().getUserData() as { type?: string } | null)?.type; top = n.y > 0.7 && t !== 'plant' && t !== 'machine' ? p.y : -1; return u; });
+    if (top < 0) return;
+    if (kind === 'mushroom') this.jump(x, top + 1.3);
+    for (const [d, c, a] of [[0.07, C.dot, 0.9], [0, kind === 'mushroom' ? 0xff7f9c : kind === 'root' ? 0xc9986a : C.leaf, 1]] as const) {
+      g.lineStyle((0.12 + d) * PX, c, a).fillStyle(c, a);
+      if (kind === 'mushroom') g.fillEllipse(x * PX, -(top + 0.62) * PX, (2.1 + d * 2) * PX, (0.5 + d * 2) * PX).fillRect((x - 0.14 - d) * PX, -(top + 0.5) * PX, (0.28 + d * 2) * PX, 0.5 * PX);
+      else if (kind === 'root') for (const s of [-0.9, -0.45, 0, 0.45, 0.9]) g.lineBetween(x * PX, -top * PX, (x + s) * PX, -(top + 0.75 - Math.abs(s) * 0.5) * PX);
+      else { let far = BRIDGE.max; this.sim.world.rayCast(new Vec2(x + 0.1, top + 0.22), new Vec2(x + BRIDGE.max, top + 0.22), (f, _p, _n, u) => { if (f.getFilterCategoryBits() === 2) return -1; far = u * BRIDGE.max; return u; }); g.lineBetween(x * PX, -(top + 0.05) * PX, (x + far) * PX, -(top + 0.05) * PX); }
+    }
+  }
   private drawGuide(): void {
     if (this.sim.phase !== 'ready' || this.breath) return;
     const h = this.guide, L = this.level.launcher;
     // what this is all about: the machines
-    if (h ? h.step.goal : !this.sim.shotsUsed && !this.lead) for (const m of this.sim.machines) if (m.alive) { const p = m.body.getPosition(); if (!h || Math.hypot(p.x - h.step.goal!.x, p.y - h.step.goal!.y) < 1.5) this.arrow(p.x, p.y + 0.75); }
+    if (h ? h.step.goal && !h.step.via : !this.sim.shotsUsed && !this.lead) for (const m of this.sim.machines) if (m.alive) { const p = m.body.getPosition(); if (!h || Math.hypot(p.x - h.step.goal!.x, p.y - h.step.goal!.y) < 1.5) this.arrow(p.x, p.y + 0.75); }
     if (!h) return;
+    if (h.step.via) this.arrow(h.step.via.x, h.step.via.y + 0.25); // one arrow, and it always means "here"
     const p = h.step.goal ? null : h.step.plant;
     if (p) {
-      if (p.kind === 'vine') { // where the bridge will be
+      if (this.lead && this.selected === p.kind) { /* the path already shows what will grow */ }
+      else if (p.kind === 'vine') { // where the bridge will be
         const g = this.aimG; for (const [w, c] of [[0.3, C.dot], [0.18, C.leaf]] as const) for (let u = 0; u < p.length; u += 0.55) g.lineStyle(w * PX, c, 0.9).lineBetween((p.x + u) * PX, -(p.y + 0.02) * PX, (p.x + Math.min(u + 0.33, p.length)) * PX, -(p.y + 0.02) * PX);
       } else if (p.kind === 'root') this.halo(p.x, p.y + 0.2, ROOT.reach, true);
-      else { const g = this.aimG; for (const [d, c] of [[0.07, C.dot], [0, 0xff7f9c]] as const) g.fillStyle(c, 0.8).fillEllipse(p.x * PX, -(p.y + 0.62) * PX, (2.3 + d * 2) * PX, (0.62 + d * 2) * PX); }
-      this.arrow(p.x, p.y + (p.kind === 'mushroom' ? 1 : 0.35));
+      else { this.jump(p.x, p.y + 1.3); const g = this.aimG; for (const [d, c] of [[0.07, C.dot], [0, 0xff7f9c]] as const) g.fillStyle(c, 0.8).fillEllipse(p.x * PX, -(p.y + 0.62) * PX, (2.3 + d * 2) * PX, (0.62 + d * 2) * PX); }
+      if (!h.step.via) this.arrow(p.x, p.y + (p.kind === 'mushroom' ? 1 : 0.35));
     }
     if (this.exact) { const w = spotOf(h.step.shot); this.halo(L.x + w.x, L.y + w.y, 0.52 + 0.06 * Math.sin(this.clock * 6)); }
   }

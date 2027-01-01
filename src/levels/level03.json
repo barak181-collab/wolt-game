@@ -1,24 +1,18 @@
 {
   "id": "1-3",
   "theme": "dawn",
-  "world": {"width": 18, "height": 11},
+  "world": {"width": 21, "height": 11},
   "launcher": {"x": 3.6, "y": 3.2},
-  "seeds": {"root": 3},
-  "first": "root",
-  "teaches": "root",
-  "spread": 20,
+  "seeds": {"mushroom": 5},
+  "first": "mushroom",
+  "teaches": "mushroom",
+  "spread": 6.1,
   "terrain": [
-    {"x": 11.6, "y": 8.35, "w": 0.4, "h": 11.3, "look": "frame"}
+    {"x": 11.4, "y": 8.65, "w": 0.4, "h": 10.7, "look": "frame"},
+    {"x": 18.2, "y": 1.35, "w": 5.6, "h": 2.7, "look": "earth"}
   ],
-  "blocks": [
-    {"mat": "scrap", "x": 14.6, "y": 0.75, "w": 0.6, "h": 1.5},
-    {"mat": "scrap", "x": 16.6, "y": 0.75, "w": 0.6, "h": 1.5},
-    {"mat": "bamboo", "x": 15.6, "y": 1.675, "w": 3.2, "h": 0.35},
-    {"mat": "clay", "x": 14.9, "y": 2.3, "w": 0.6, "h": 0.9},
-    {"mat": "clay", "x": 16.3, "y": 2.3, "w": 0.6, "h": 0.9},
-    {"mat": "bamboo", "x": 15.6, "y": 2.925, "w": 2.6, "h": 0.35}
-  ],
+  "blocks": [],
   "machines": [
-    {"x": 15.6, "y": 3.6, "look": 1}
+    {"x": 16.9, "y": 3.2, "look": 2}
   ]
 }

@@ -71,7 +71,7 @@ function openLevel(i: number): void {
   current = i; onMap = false;
   const l = LEVELS[i];
   scene.plan = (PLANS as Record<string, unknown>)[l.id] as Shot[];
-  scene.coach = best(i) ? 0 : i === 0 ? 2 : i === 1 || l.teaches ? 1 : 0; // the first levels, and every new plant, explain themselves
+  scene.coach = best(i) ? 0 : i < 2 || l.teaches ? 2 : 0; // the first levels, and every new plant, explain themselves
   $('tray').innerHTML = KINDS.filter((k) => l.seeds[k]).map((k) => `<button class="seed" id="${k}" aria-label="${k} seed"><svg viewBox="0 0 40 40">${ICONS[k]}</svg><b></b></button>`).join('');
   $('map').hidden = true; $('hud').hidden = false;
   scene.running = true;
@@ -107,9 +107,9 @@ game.events.once(Phaser.Core.Events.READY, fit);
 scene.booted = () => { if (LEVELS.some((_, i) => best(i))) openMap(); else openLevel(0); }; // a new player lands straight in the first level
 window.addEventListener('resize', fit);
 
-// ---- one finger, anywhere on the screen: the firefly moves twice as far as the thumb, so nothing important is ever covered
-const TRAVEL = 2;
-let finger: number | null = null, x0 = 0, y0 = 0;
+// ---- one finger, anywhere on the screen: the firefly is always right under it
+let finger: number | null = null, x0 = 0, y0 = 0, t0 = 0, dragged = false;
+const lead = (x: number, y: number) => { const p = scene.spotAt(x, y, W, H); scene.aimMove(p.x, p.y); };
 const local = (e: PointerEvent) => (turned ? { x: e.clientY, y: window.innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
 stage.addEventListener('pointerdown', (e) => {
   sound.unlock();
@@ -117,14 +117,16 @@ stage.addEventListener('pointerdown', (e) => {
   if (!$('end').hidden) { if ($('end').classList.contains('lost')) again(); return; }
   finger = e.pointerId; ({ x: x0, y: y0 } = local(e));
   try { stage.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
-  scene.aimStart();
+  t0 = performance.now(); dragged = false;
+  scene.aimStart(); lead(x0, y0);
 });
 stage.addEventListener('pointermove', (e) => {
   if (e.pointerId !== finger) return;
-  const p = local(e), k = TRAVEL / scene.pxPerMetre;
-  scene.aimMove((p.x - x0) * k, -(p.y - y0) * k);
+  const p = local(e);
+  if (Math.hypot(p.x - x0, p.y - y0) > 10) dragged = true;
+  lead(p.x, p.y);
 });
-const up = (cancel: boolean) => (e: PointerEvent) => { if (e.pointerId === finger) { finger = null; scene.aimEnd(cancel); } };
+const up = (cancel: boolean) => (e: PointerEvent) => { if (e.pointerId === finger) { finger = null; scene.aimEnd(cancel || (!dragged && performance.now() - t0 < 250)); /* a stray tap never costs a seed */ } };
 stage.addEventListener('pointerup', up(false));
 stage.addEventListener('pointercancel', up(true));
 stage.addEventListener('pointerup', () => sound.unlock()); // iOS counts the release as the gesture

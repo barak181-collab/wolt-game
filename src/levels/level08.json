@@ -3,9 +3,9 @@
   "theme": "dusk",
   "world": {"width": 21, "height": 11},
   "launcher": {"x": 3.6, "y": 3.2},
-  "seeds": {"vine": 4, "mushroom": 4},
+  "seeds": {"vine": 5, "mushroom": 4},
   "first": "vine",
-  "spread": 2.6,
+  "spread": 2.3,
   "ponds": [
     {"x": 11.6, "w": 5.6}
   ],

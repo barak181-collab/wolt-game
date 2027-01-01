@@ -3,9 +3,9 @@
   "theme": "dusk",
   "world": {"width": 25, "height": 11},
   "launcher": {"x": 3.6, "y": 3.2},
-  "seeds": {"vine": 4, "mushroom": 5},
+  "seeds": {"vine": 4, "mushroom": 6},
   "first": "mushroom",
-  "spread": 3.7,
+  "spread": 3.2,
   "ponds": [
     {"x": 19.2, "w": 3.6}
   ],
@@ -13,7 +13,7 @@
     {"x": 10.8, "y": 8.65, "w": 0.4, "h": 10.7, "look": "frame"},
     {"x": 15.9, "y": 1.4, "w": 3.0, "h": 2.8, "look": "earth"},
     {"x": 23.0, "y": 1.4, "w": 4, "h": 2.8, "look": "earth"},
-    {"x": 21.7, "y": 4.7, "w": 6.6, "h": 0.4, "look": "frame"}
+    {"x": 21.7, "y": 5.1, "w": 6.6, "h": 0.4, "look": "frame"}
   ],
   "blocks": [],
   "machines": [

@@ -23,13 +23,15 @@ async function open(w, h, saved) {
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const st = () => page.evaluate(() => { const s = window.__game.scene.sim; return { id: s.level.id, phase: s.phase, shots: s.shotsUsed, bloom: s.bloom, hash: s.hash() }; });
   const turned = h > w;
-  const drag = async (angle, power, hold) => { // exactly as a thumb would: lead the firefly to the spot this shot passes after 0.6 s. The thumb travels half as far as the firefly.
-    const m = await page.evaluate(() => window.__game.scene.pxPerMetre), a = angle * Math.PI / 180, v = 16.5 * power, dx = v * Math.cos(a) * 0.6 * m / 2, dy = -(v * Math.sin(a) * 0.6 - 7 * 0.36) * m / 2, X = w / 2, Y = h / 2;
-    const p = (k) => turned ? [X - dy * k, Y + dx * k] : [X + dx * k, Y + dy * k], [ex, ey] = p(1);
-    if (ex < 0 || ey < 0 || ex > w || ey > h) say(false, `the thumb runs off the screen for ${angle} degrees at ${power}`);
-    await touch('touchStart', X, Y); for (let i = 1; i <= 6; i++) { await touch('touchMove', ...p(i / 6)); await page.waitForTimeout(16); }
+  /** exactly as a person would: touch the firefly and drag it to a place on the screen (metres from the plant, the spot the seed passes after 0.6 s) */
+  const lead = async (x, y, hold) => {
+    const q = await page.evaluate(([x, y]) => { const g = window.__game.scene, l = g.level, m = g.pxPerMetre, at = (a, b) => [(a - l.world.width / 2) * m, -(b + 1.35) * m]; return [at(g.fly.x, g.fly.y), at(l.launcher.x + x, l.launcher.y + y)]; }, [x, y]);
+    const H = turned ? w : h, [s, e] = q.map(([cx, cy]) => turned ? [w / 2 - (cy + H / 2), h / 2 + cx] : [w / 2 + cx, h + cy]);
+    if (e[0] < 0 || e[1] < 0 || e[0] > w || e[1] > h) say(false, `the thumb runs off the screen for ${x.toFixed(1)}, ${y.toFixed(1)}`);
+    await touch('touchStart', ...s); for (let i = 1; i <= 6; i++) { await touch('touchMove', s[0] + (e[0] - s[0]) * i / 6, s[1] + (e[1] - s[1]) * i / 6); await page.waitForTimeout(16); }
     if (hold) await hold(); await touch('touchEnd');
   };
+  const drag = (angle, power, hold) => { const a = angle * Math.PI / 180, v = 16.5 * power; return lead(v * Math.cos(a) * 0.6, v * Math.sin(a) * 0.6 - 2.52, hold); };
   const rest = async (n) => { await page.waitForFunction((n) => { const g = window.__game.scene; return !g.breath && g.sim.shotsUsed === n && g.sim.phase !== 'moving'; }, n, { timeout: 60000 }); };
   const shot = (n) => page.screenshot({ path: `reports/${n}.png` });
   const tap = async (sel) => { const q = await page.locator(sel).boundingBox(); await page.touchscreen.tap(q.x + q.width / 2, q.y + q.height / 2); }; // whatever is really on top there gets the touch
@@ -48,7 +50,7 @@ async function open(w, h, saved) {
     const shown = await page.evaluate(() => [document.querySelector('#bloom b').textContent, document.querySelector('#endbloom b').textContent]);
     if (shown.some((t) => t !== `${r.bloom}%`)) say(false, `level ${id}: the screen shows ${shown.join(' and ')} instead of ${r.bloom}%`);
   };
-  return { page, errors, st, drag, rest, ctx, shot, play, boot, tap };
+  return { page, errors, st, drag, lead, rest, ctx, shot, play, boot, tap };
 }
 const clean = (g, what) => say(g.errors.length === 0, `no errors or warnings: ${what}${g.errors.length ? ': ' + g.errors.join(' | ') : ''}`);
 const bests = (n) => Object.fromEntries(IDS.slice(0, n).map((k, i) => [k, [100, 86, 64, 93][i % 4]]));
@@ -76,6 +78,21 @@ async function run(from, to) {
   await g.ctx.close();
 }
 
+/** a beginner who never asks for help: reads "here", looks at the arrow and drags straight onto it, about as exactly as a thumb can */
+async function byArrow(levels) {
+  const g = await open(844, 390, { v: 3, best: {}, open: 10, played: true, muted: true }); let seed = 11; const off = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.8;
+  for (const i of levels) {
+    await g.page.evaluate((i) => { window.__game.openLevel(i); window.__game.scene.coach = 1; }, i); let n = 0;
+    while ((await g.st()).phase === 'ready' && n < 9) {
+      if (!(await g.page.waitForFunction(() => window.__game.scene.guide, null, { timeout: 20000 }).then(() => true, () => false))) break;
+      const [x, y] = await g.page.evaluate(() => { const g = window.__game.scene, s = g.guide.step, t = s.via ?? s.goal ?? s.plant, L = g.level.launcher; return [t.x - L.x, t.y + 0.3 - L.y]; });
+      await g.lead(x + off(), y + Math.abs(off()) * 0.5); await g.rest(++n);
+    }
+    say((await g.st()).phase === 'won', `level 1-${i + 1}: won by dragging straight to the arrow, in ${n} shots`);
+  }
+  clean(g, `arrows, levels ${levels.map((i) => i + 1).join(', ')}`); await g.ctx.close();
+}
+
 /** someone who understands nothing and only does what the bulb says, with a thumb that is a little off every time */
 async function byHints(levels) {
   const g = await open(844, 390, { v: 3, best: {}, open: 10, played: true, muted: true });
@@ -95,7 +112,8 @@ async function byHints(levels) {
 }
 
 const only = process.argv[2]; // "phones": only the short checks. "hints": only the hint button
-await Promise.all([...(only ? [] : [run(0, 4), run(4, 7), run(7, 10)]), ...(only === 'phones' ? [] : [byHints([0, 1, 2, 3, 4, 5]), byHints([6, 7, 8, 9])]), ...(only === 'hints' ? [] : [(async () => {
+await Promise.all([...(only ? [] : [run(0, 4), run(4, 7), run(7, 10)]), ...(only === 'phones' ? [] : [byHints([0, 1, 2, 3, 4, 5]), byHints([6, 7, 8, 9]), byArrow([0, 1, 2, 3, 4, 5, 6])]), ]);
+if (only !== 'hints') await (async () => { // on its own: with seven phones running at once the sound meter misses short knocks
   { // an upright phone, retry, repeatability, sound, the losing card
     const g = await open(390, 760, { v: 3, best: bests(3), played: true, muted: false });
     await g.shot('upright-map');
@@ -124,7 +142,7 @@ await Promise.all([...(only ? [] : [run(0, 4), run(4, 7), run(7, 10)]), ...(only
     await g.tap('#nodes [data-i="9"]'); await g.page.waitForTimeout(500);
     const gap = await g.page.evaluate(() => document.getElementById('right').getBoundingClientRect().left - document.getElementById('tray').getBoundingClientRect().right);
     say(gap > 0, `buttons do not overlap on a small 640x320 phone (${gap.toFixed(0)} px apart)`); await g.shot('small-phone');
-    for (let i = 1; i <= 11; i++) { await g.drag(84, 0.4); await g.rest(i); }
+    for (let i = 1; i <= 13; i++) { await g.drag(84, 0.4); await g.rest(i); }
     await g.page.waitForSelector('#end.lost:not([hidden])', { timeout: 9000 }); say(!(await g.page.locator('#next').isVisible()) && await g.page.locator('#help').isVisible(), 'running out of seeds offers another try and a hint'); await g.shot('lost');
     await g.tap('#help'); say(await g.page.waitForFunction(() => window.__game.scene.guide, null, { timeout: 20000 }).then(() => true, () => false) && await g.page.locator('#say').isVisible(), 'the bulb on the losing card starts again with a hint'); await g.shot('small-phone-hint');
     await g.page.evaluate(() => { const h = window.__game.scene.hud; h.end(null); h.end(0); h.end(null); h.end(0); }); say(await g.page.locator('#next').isVisible(), 'after three losses in a row the level can be skipped');
@@ -136,7 +154,7 @@ await Promise.all([...(only ? [] : [run(0, 4), run(4, 7), run(7, 10)]), ...(only
     await g.play('1-1', false); const kept = await g.page.evaluate(() => JSON.parse(localStorage.getItem('verdigrow.v1')));
     if (!first || !kept.old) console.log(first, JSON.stringify(kept)); say(first && kept.old?.['1-1'] === 3 && kept.old?.['1-2'] === 2 && kept.best['1-1'] > 3 && kept.muted, 'an old save starts the new levels from the beginning, and its old ratings are kept aside, not deleted'); clean(g, 'old save'); await g.ctx.close();
   }
-})()])]);
+})();
 await b.close(); srv.close();
 out.push('', bad ? `${bad} FAILED` : 'ALL PASSED'); console.log(out.at(-1));
 if (!only) writeFileSync('reports/browser.txt', out.join('\n') + '\n');
